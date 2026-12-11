@@ -1,8 +1,14 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { CustomerFooter } from "@/components/customer/CustomerFooter";
+import { CustomerHeader } from "@/components/customer/CustomerHeader";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+
+function isPath(pathname: string, root: string) {
+  return pathname === root || pathname.startsWith(`${root}/`);
+}
 
 export function AppChrome({
   children,
@@ -10,40 +16,45 @@ export function AppChrome({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const isOs = pathname === "/os" || pathname.startsWith("/os/");
-  const isOffice = pathname === "/office" || pathname.startsWith("/office/");
-  const isHome = pathname === "/";
 
-  if (isOs || isOffice) {
+  if (isPath(pathname, "/os") || isPath(pathname, "/office")) {
     return <>{children}</>;
   }
 
-  if (isHome) {
+  if (isPath(pathname, "/admin")) {
     return (
-      <div className="flex h-dvh flex-col overflow-hidden bg-paper">
+      <div className="flex min-h-full flex-col">
         <Header />
-        <div className="min-h-0 flex-1">{children}</div>
+        <main className="flex-1">{children}</main>
+        <Footer />
       </div>
     );
   }
 
-  if (pathname === "/explore") {
+  if (pathname === "/ask") {
     return (
-      <div className="flex h-dvh flex-col overflow-hidden bg-paper">
-        <Header />
-        <div className="explore-scroll min-h-0 flex-1 overflow-y-scroll">
-          <main>{children}</main>
-          <Footer />
-        </div>
+      <div className="customer flex h-dvh flex-col overflow-hidden bg-white">
+        <a className="skip-link" href="#main">
+          본문으로 이동
+        </a>
+        <CustomerHeader key={pathname} />
+        <main id="main" className="min-h-0 flex-1">
+          {children}
+        </main>
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-full flex-col">
-      <Header />
-      <main className="flex-1">{children}</main>
-      <Footer />
+    <div className="customer flex min-h-full flex-col bg-white">
+      <a className="skip-link" href="#main">
+        본문으로 이동
+      </a>
+      <CustomerHeader key={pathname} />
+      <main id="main" className="flex-1">
+        {children}
+      </main>
+      <CustomerFooter />
     </div>
   );
 }

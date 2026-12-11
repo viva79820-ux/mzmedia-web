@@ -1,126 +1,81 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { PageHero } from "@/components/PageHero";
-import { Reveal } from "@/components/Reveal";
+import Image from "next/image";
+import { CustomerHeading } from "@/components/customer/CustomerHeading";
 import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "회사소개",
-  description: "MZ Generation's Marketing Zone, 엠지미디어 회사소개.",
+  title: "회사 소개",
+  description: "기획부터 제작과 운영까지, 엠지미디어가 브랜드에 필요한 일을 함께합니다.",
 };
 
 const values = [
-  {
-    title: "로컬 감각",
-    text: "전국 템플릿이 아니라, 대구·경북 시장과 고객 언어를 기준으로 콘텐츠를 만듭니다.",
-  },
-  {
-    title: "실행 중심",
-    text: "멋진 기획서보다 매주 나가는 콘텐츠와 측정 가능한 변화를 우선합니다.",
-  },
-  {
-    title: "솔직한 리포트",
-    text: "잘된 점과 부족한 점을 함께 공유하고, 다음 액션을 명확히 제안합니다.",
-  },
-];
+  ["로컬 감각", "지역과 업종의 특성을 살피며 브랜드에 맞는 방향을 찾습니다."],
+  ["실행 중심", "필요한 작업을 정하고 실제 콘텐츠와 운영으로 이어갑니다."],
+  ["솔직한 리포트", "진행 결과와 개선할 점을 이해하기 쉽게 공유합니다."],
+] as const;
 
 export default function AboutPage() {
   return (
     <>
-      <PageHero
-        eyebrow="About"
-        title={`${site.nameKo}는 로컬 브랜드의 마케팅 존입니다`}
-        description="MZ Generation's Marketing Zone. 블로그·SNS·유튜브로 브랜드가 실제로 움직이도록, 전략과 제작과 운영을 한곳에서 이어갑니다."
+      <CustomerHeading
+        title="회사 소개"
+        description="기획부터 제작과 운영까지, 브랜드에 필요한 일을 함께합니다."
+        action={{ href: "/work", label: "작업 사례 보기" }}
       />
-
-      <section className="bg-white py-20 md:py-24">
-        <div className="site-shell grid gap-12 lg:grid-cols-[1.1fr_0.9fr]">
-          <Reveal>
-            <h2 className="font-display text-3xl font-bold tracking-tight text-ink md:text-4xl">
-              다르게 생각하되,
-              <br />
-              꾸준히 실행합니다
-            </h2>
-            <p className="mt-5 text-base leading-relaxed text-muted">
-              마케팅은 한 번의 캠페인이 아니라, 고객이 브랜드를 만나는 반복입니다.
-              엠지미디어는 검색·소셜·영상 채널을 느슨하게 나열하지 않고, 서로의
-              역할을 나눠 로컬 비즈니스의 성장을 설계합니다.
+      <div className="site-shell page-content stack">
+        <div className="hero-photo-grid">
+          <div className="panel soft">
+            <h2>엠지미디어</h2>
+            <p>
+              기업의 온라인 홍보를 위한 콘텐츠를 기획하고 제작합니다. 온라인 마케팅, 영상, 디자인,
+              웹·앱 개발에서 필요한 작업을 상담할 수 있습니다.
             </p>
-            <p className="mt-4 text-base leading-relaxed text-muted">
-              소상공인 매장부터 지역 기반 서비스 기업까지, “무엇을 올려야 하는지”
-              가 아니라 “왜 올리는지”부터 함께 정리합니다.
-            </p>
-          </Reveal>
-
-          <Reveal delay={2}>
-            <div className="rounded-[2rem] border border-line bg-paper p-8">
-              <p className="text-xs font-semibold tracking-[0.2em] text-teal uppercase">
-                Identity
-              </p>
-              <dl className="mt-6 space-y-5">
-                <div>
-                  <dt className="text-sm text-muted">브랜드</dt>
-                  <dd className="mt-1 text-lg font-semibold text-ink">
-                    {site.name} / {site.nameKo}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-sm text-muted">슬로건</dt>
-                  <dd className="mt-1 text-lg font-semibold text-ink">
-                    {site.tagline}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-sm text-muted">거점</dt>
-                  <dd className="mt-1 text-lg font-semibold text-ink">
-                    대구 · 경북
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-sm text-muted">핵심 영역</dt>
-                  <dd className="mt-1 text-lg font-semibold text-ink">
-                    블로그 · SNS · 유튜브 · 마케팅 강의
-                  </dd>
-                </div>
-              </dl>
-            </div>
-          </Reveal>
+            <dl className="facts">
+              <div>
+                <dt>회사</dt>
+                <dd>{site.nameKo}</dd>
+              </div>
+              <div>
+                <dt>대표</dt>
+                <dd>{site.representative}</dd>
+              </div>
+              <div>
+                <dt>주소</dt>
+                <dd>{site.address}</dd>
+              </div>
+              <div>
+                <dt>이메일</dt>
+                <dd>
+                  <a href={`mailto:${site.email}`}>{site.email}</a>
+                </dd>
+              </div>
+              <div>
+                <dt>연락처</dt>
+                <dd>
+                  <a href={`tel:${site.phone}`}>{site.phone}</a>
+                </dd>
+              </div>
+            </dl>
+          </div>
+          <Image
+            src="/images/studio-hero-v2.webp"
+            alt="카메라와 모니터가 놓인 작업실"
+            width={1536}
+            height={1024}
+          />
         </div>
-      </section>
-
-      <section className="border-t border-line bg-paper py-20 md:py-24">
-        <div className="site-shell">
-          <Reveal>
-            <h2 className="font-display text-3xl font-bold text-ink">일하는 기준</h2>
-            <p className="mt-3 max-w-2xl text-muted">
-              화려한 말보다, 현장에서 통하는 콘텐츠와 투명한 보고를 기준으로
-              삼습니다.
-            </p>
-          </Reveal>
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
-            {values.map((value, index) => (
-              <Reveal key={value.title} delay={(index + 1) as 1 | 2 | 3}>
-                <article className="h-full rounded-[1.5rem] border border-line bg-white p-6">
-                  <h3 className="font-display text-xl font-bold text-ink">
-                    {value.title}
-                  </h3>
-                  <p className="mt-3 text-sm leading-relaxed text-muted">
-                    {value.text}
-                  </p>
-                </article>
-              </Reveal>
+        <section className="section-block">
+          <h2>일하는 기준</h2>
+          <div className="tile-grid">
+            {values.map(([title, text]) => (
+              <article key={title} className="panel">
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </article>
             ))}
           </div>
-          <Reveal className="mt-12">
-            <Link
-              href="/estimate"
-              className="inline-flex rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-white hover:bg-ink-soft"
-            >
-              협업 문의하기
-            </Link>
-          </Reveal>
-        </div>
-      </section>
+        </section>
+      </div>
     </>
   );
 }
