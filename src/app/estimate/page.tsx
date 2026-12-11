@@ -45,6 +45,12 @@ export default async function EstimatePage({
     slug: category.slug,
     name: category.name,
   }));
+  for (const item of [
+    { slug: "rental", name: "장비 렌탈" },
+    { slug: "lectures", name: "온라인·오프라인 강의" },
+  ]) {
+    if (!categoryOptions.some((category) => category.slug === item.slug)) categoryOptions.push(item);
+  }
   const target = resolveEstimateTarget(service, options, categoryOptions);
 
   return (
