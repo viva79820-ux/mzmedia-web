@@ -31,20 +31,6 @@ export function AppChrome({
     );
   }
 
-  if (pathname === "/ask") {
-    return (
-      <div className="customer flex h-dvh flex-col overflow-hidden bg-white">
-        <a className="skip-link" href="#main">
-          본문으로 이동
-        </a>
-        <CustomerHeader key={pathname} />
-        <main id="main" className="min-h-0 flex-1">
-          {children}
-        </main>
-      </div>
-    );
-  }
-
   return (
     <div className="customer flex min-h-full flex-col bg-white">
       <a className="skip-link" href="#main">
