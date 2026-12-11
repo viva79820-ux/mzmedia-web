@@ -34,12 +34,12 @@ export const metadata: Metadata = {
   description: site.description,
   metadataBase: new URL(site.url),
   alternates: {
-    canonical: "/",
+    canonical: "./",
   },
   openGraph: {
     title: `${site.nameKo} | ${site.name}`,
     description: site.description,
-    url: site.url,
+    url: "./",
     siteName: site.nameKo,
     locale: "ko_KR",
     type: "website",
