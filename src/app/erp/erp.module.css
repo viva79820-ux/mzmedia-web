@@ -169,6 +169,7 @@
 .assignment button:disabled { opacity: .6; }
 .assignment + p:not(:empty) { margin-top: 8px; }
 .formError { color: #9c2929; }
+.warning { padding: 9px 11px; border: 1px solid #ecd2a8; border-radius: 6px; background: #fdf2e1; color: #754612; font-weight: 580; }
 
 @media (max-width: 1050px) {
   .columns { grid-template-columns: minmax(0, 1fr); }

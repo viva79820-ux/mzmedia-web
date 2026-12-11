@@ -578,6 +578,7 @@ enum TaskReviewAction {
   SUBMIT
   REQUEST_CHANGES
   APPROVE
+  CHANGE_REVIEWER
 }
 
 // Append-only result/review history. (taskId, seq) rejects a second event built on the same state.

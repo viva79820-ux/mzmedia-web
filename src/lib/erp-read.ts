@@ -4,6 +4,7 @@ import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
 import type { Prisma, StaffRole } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
+import { erpReviewProgress } from "@/lib/erp-schedule";
 import { isManagerPlus } from "@/lib/os";
 import { getSessionStaff } from "@/lib/staff-auth";
 
@@ -101,22 +102,29 @@ export async function readErpWork(firstDay: string, nextWeek: string, path: stri
       assignee: { select: { name: true } },
       reviewer: { select: { name: true, active: true, role: true } },
       estimateInquiry: { select: { id: true, lead: { select: { ownerId: true } } } },
-      reviewEvents: { orderBy: { seq: "desc" }, take: 1, select: { seq: true, action: true } },
+      reviewEvents: { orderBy: { seq: "desc" }, select: { seq: true, action: true } },
     },
     orderBy: [{ dueDate: "asc" }, { id: "asc" }],
   });
   return {
     team,
     staff,
-    tasks: tasks.map(({ estimateInquiry, reviewEvents: [last], ...task }) => ({
+    tasks: tasks.map(({ estimateInquiry, reviewEvents, ...task }) => ({
       ...task,
       linked: Boolean(estimateInquiry),
-      lastSeq: last?.seq ?? 0,
-      lastAction: last?.action ?? null,
+      ...erpReviewProgress(reviewEvents),
       sourceId: estimateInquiry && (team || (staff.role === "EMPLOYEE" && estimateInquiry.lead?.ownerId === staff.id))
         ? estimateInquiry.id : null,
     })),
   };
+}
+
+export function readErpReviewerCandidates() {
+  return prisma.staff.findMany({
+    where: { active: true, role: { in: ["SUPER_ADMIN", "MANAGER"] } },
+    select: { id: true, name: true, role: true },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+  });
 }
 
 // Callers pass a task taken from readErpWork, which already applied the viewer's task scope.

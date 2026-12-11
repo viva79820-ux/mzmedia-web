@@ -39,7 +39,7 @@ export default function TaskReviewForm({ taskId, lastSeq, actions }: Props) {
       const result = await response.json().catch(() => ({}));
       setFeedback({ text: result.message ?? "저장하지 못했습니다. 다시 시도해 주세요.", error: !response.ok });
       if (response.ok) form.reset();
-      if (response.ok || response.status === 409) router.refresh();
+      if (response.ok || response.status === 403 || response.status === 409) router.refresh();
     } catch {
       setFeedback({ text: "저장하지 못했습니다. 다시 시도해 주세요.", error: true });
     } finally {
