@@ -3,8 +3,8 @@ import { CustomerFrame } from "@/components/customer/CustomerFrame";
 import { QuickEstimateClient } from "@/components/QuickEstimateClient";
 import { parseEstimateRule, type SaleMode } from "@/lib/catalog";
 import { ensureCatalogSeeded } from "@/lib/catalog-db";
-import { prisma } from "@/lib/db";
-import { resolveEstimateTarget } from "@/lib/estimate-target";
+import { resolveEstimateTarget, standaloneEstimateCategories } from "@/lib/estimate-target";
+import { loadPublishedCatalogEntries } from "@/lib/public-catalog";
 
 export const metadata: Metadata = {
   title: "프로젝트 견적 문의",
@@ -16,22 +16,13 @@ export const dynamic = "force-dynamic";
 export default async function EstimatePage({
   searchParams,
 }: {
-  searchParams: Promise<{ service?: string }>;
+  searchParams: Promise<{ service?: string | string[]; category?: string | string[] }>;
 }) {
   const query = await searchParams;
-  const service = Array.isArray(query.service) ? query.service[0] ?? "" : query.service ?? "";
+  const service = Array.isArray(query.service) ? query.service[0] : query.service;
+  const category = Array.isArray(query.category) ? query.category[0] ?? "" : query.category;
   await ensureCatalogSeeded();
-  const [products, categories] = await Promise.all([
-    prisma.serviceProduct.findMany({
-      where: { published: true, category: { published: true } },
-      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      include: { category: true },
-    }),
-    prisma.serviceCategory.findMany({
-      where: { published: true },
-      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    }),
-  ]);
+  const { products, categories } = await loadPublishedCatalogEntries();
   const options = products.map((product) => ({
     id: product.id,
     slug: product.slug,
@@ -45,13 +36,10 @@ export default async function EstimatePage({
     slug: category.slug,
     name: category.name,
   }));
-  for (const item of [
-    { slug: "rental", name: "장비 렌탈" },
-    { slug: "lectures", name: "온라인·오프라인 강의" },
-  ]) {
+  for (const item of standaloneEstimateCategories) {
     if (!categoryOptions.some((category) => category.slug === item.slug)) categoryOptions.push(item);
   }
-  const target = resolveEstimateTarget(service, options, categoryOptions);
+  const target = resolveEstimateTarget(service ?? "", options, categoryOptions, category);
 
   return (
     <CustomerFrame

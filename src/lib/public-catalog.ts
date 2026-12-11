@@ -4,27 +4,66 @@ import { prisma } from "@/lib/db";
 
 const order = [{ sortOrder: "asc" as const }, { name: "asc" as const }];
 
-export function estimateHref(service?: string) {
+export function estimateHref(service?: string, category?: string) {
   if (!service) return "/estimate";
-  return `/estimate?service=${encodeURIComponent(service)}`;
+  const query = new URLSearchParams({ service });
+  if (category !== undefined) query.set("category", category);
+  return `/estimate?${query}`;
 }
 
 const prepareCatalog = cache(ensureCatalogSeeded);
 
+type CategoryParent = { parentId: string | null };
+
+function findPublishedParent(id: string) {
+  return prisma.serviceCategory.findUnique({
+    where: { id, published: true },
+    select: { parentId: true },
+  });
+}
+
 // A category nested under an unpublished category is not publicly navigable.
-async function hasPublishedAncestors(parentId: string | null, categoryId: string) {
+export async function hasPublishedAncestors(
+  parentId: string | null,
+  categoryId: string,
+  findParent: (id: string) => CategoryParent | null | Promise<CategoryParent | null> = findPublishedParent,
+) {
   const visited = new Set([categoryId]);
   while (parentId) {
     if (visited.has(parentId)) return false;
     visited.add(parentId);
-    const ancestor = await prisma.serviceCategory.findUnique({
-      where: { id: parentId, published: true },
-      select: { parentId: true },
-    });
+    const ancestor = await findParent(parentId);
     if (!ancestor) return false;
     parentId = ancestor.parentId;
   }
   return true;
+}
+
+export async function loadPublishedCatalogEntries() {
+  const candidates = await prisma.serviceCategory.findMany({
+    where: { published: true },
+    orderBy: order,
+    select: { id: true, parentId: true, slug: true, name: true, updatedAt: true },
+  });
+  const byId = new Map(candidates.map((category) => [category.id, category]));
+  const visible = await Promise.all(candidates.map((category) =>
+    hasPublishedAncestors(category.parentId, category.id, (id) => byId.get(id) ?? null),
+  ));
+  const categories = candidates.filter((_, index) => visible[index]);
+  const products = await prisma.serviceProduct.findMany({
+    where: { published: true, categoryId: { in: categories.map((category) => category.id) } },
+    orderBy: order,
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      saleMode: true,
+      estimateRule: true,
+      updatedAt: true,
+      category: { select: { slug: true, name: true } },
+    },
+  });
+  return { categories, products };
 }
 
 export async function loadPublishedRoots() {

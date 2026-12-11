@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next";
-import { ensureCatalogSeeded } from "@/lib/catalog-db";
-import { prisma } from "@/lib/db";
+import { loadPublishedCatalogEntries } from "@/lib/public-catalog";
 import { site } from "@/lib/site";
 import { workCases } from "@/lib/work-cases";
+
+export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes = [
@@ -39,23 +40,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   try {
-    await ensureCatalogSeeded();
-    const categories = await prisma.serviceCategory.findMany({
-      where: { published: true },
-      select: { slug: true, updatedAt: true },
-    });
-    const products = await prisma.serviceProduct.findMany({
-      where: { published: true, category: { published: true } },
-      select: {
-        slug: true,
-        updatedAt: true,
-        category: { select: { slug: true } },
-      },
-    });
+    const { categories, products } = await loadPublishedCatalogEntries();
 
     for (const category of categories) {
       entries.push({
-        url: `${site.url}/services/${category.slug}`,
+        url: `${site.url}/services/${encodeURIComponent(category.slug)}`,
         lastModified: category.updatedAt,
         changeFrequency: "weekly",
         priority: 0.8,
@@ -63,7 +52,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
     for (const product of products) {
       entries.push({
-        url: `${site.url}/services/${product.category.slug}/${product.slug}`,
+        url: `${site.url}/services/${encodeURIComponent(product.category.slug)}/${encodeURIComponent(product.slug)}`,
         lastModified: product.updatedAt,
         changeFrequency: "weekly",
         priority: 0.75,

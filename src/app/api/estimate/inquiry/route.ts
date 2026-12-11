@@ -7,8 +7,17 @@ import {
 } from "@/lib/catalog";
 import { ensureCatalogSeeded } from "@/lib/catalog-db";
 import { prisma } from "@/lib/db";
+import { standaloneEstimateCategories } from "@/lib/estimate-target";
+import { hasPublishedAncestors } from "@/lib/public-catalog";
 
 export const runtime = "nodejs";
+
+function unavailableService() {
+  return NextResponse.json(
+    { ok: false, message: "현재 선택할 수 없는 서비스입니다. 다른 서비스를 선택해 주세요." },
+    { status: 400 },
+  );
+}
 
 export async function POST(request: Request) {
   try {
@@ -46,45 +55,52 @@ export async function POST(request: Request) {
       );
     }
 
-    let product = null as Awaited<
-      ReturnType<typeof prisma.serviceProduct.findUnique>
-    >;
-    let snapshot: Record<string, unknown> = {};
-    let serviceName = "";
+    if (
+      (body.productId != null && typeof body.productId !== "string") ||
+      (body.categorySlug != null && typeof body.categorySlug !== "string")
+    ) return unavailableService();
 
-    if (body.productId) {
-      product = await prisma.serviceProduct.findFirst({
-        where: { id: body.productId, published: true, category: { published: true } },
+    const product = body.productId ? await prisma.serviceProduct.findFirst({
+      where: { id: body.productId, published: true, category: { published: true } },
+      include: { category: { select: { parentId: true } } },
+    }) : null;
+    if (
+      body.productId &&
+      (!product || !await hasPublishedAncestors(product.category.parentId, product.categoryId))
+    ) return unavailableService();
+
+    let categoryName = "";
+    if (body.categorySlug?.trim()) {
+      const slug = body.categorySlug.trim();
+      const category = await prisma.serviceCategory.findUnique({
+        where: { slug, published: true },
+        select: { id: true, parentId: true, name: true },
       });
-      if (product) {
-        serviceName = product.name;
-        const rule = parseEstimateRule(product.estimateRule);
-        const result = calculateEstimate(
-          rule,
-          product.saleMode as SaleMode,
-          body.selection ?? {},
-        );
-        snapshot = {
-          productId: product.id,
-          productName: product.name,
-          saleMode: product.saleMode,
-          selection: body.selection ?? {},
-          estimate: result,
-        };
+      if (category && await hasPublishedAncestors(category.parentId, category.id)) {
+        categoryName = category.name;
+      } else {
+        const standalone = standaloneEstimateCategories.find((item) => item.slug === slug);
+        if (!standalone) return unavailableService();
+        categoryName = standalone.name;
       }
     }
 
-    if (!serviceName && body.categorySlug?.trim()) {
-      const slug = body.categorySlug.trim();
-      const category = await prisma.serviceCategory.findFirst({
-        where: { slug, published: true },
-      });
-      const publicServiceNames: Record<string, string> = {
-        rental: "장비 렌탈",
-        lectures: "온라인·오프라인 강의",
+    const serviceName = product?.name ?? categoryName;
+    let snapshot: Record<string, unknown> = {};
+    if (product) {
+      const rule = parseEstimateRule(product.estimateRule);
+      const result = calculateEstimate(
+        rule,
+        product.saleMode as SaleMode,
+        body.selection ?? {},
+      );
+      snapshot = {
+        productId: product.id,
+        productName: product.name,
+        saleMode: product.saleMode,
+        selection: body.selection ?? {},
+        estimate: result,
       };
-      if (category) serviceName = category.name;
-      else if (publicServiceNames[slug]) serviceName = publicServiceNames[slug];
     }
 
     const expectedAmount =
