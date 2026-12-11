@@ -95,18 +95,35 @@ export async function readErpWork(firstDay: string, nextWeek: string, path: stri
       priority: true,
       startDate: true,
       dueDate: true,
+      assigneeId: true,
+      reviewerId: true,
+      resultNote: true,
       assignee: { select: { name: true } },
-      reviewer: { select: { name: true } },
+      reviewer: { select: { name: true, active: true, role: true } },
       estimateInquiry: { select: { id: true, lead: { select: { ownerId: true } } } },
+      reviewEvents: { orderBy: { seq: "desc" }, take: 1, select: { seq: true, action: true } },
     },
     orderBy: [{ dueDate: "asc" }, { id: "asc" }],
   });
   return {
     team,
-    tasks: tasks.map(({ estimateInquiry, ...task }) => ({
+    staff,
+    tasks: tasks.map(({ estimateInquiry, reviewEvents: [last], ...task }) => ({
       ...task,
+      linked: Boolean(estimateInquiry),
+      lastSeq: last?.seq ?? 0,
+      lastAction: last?.action ?? null,
       sourceId: estimateInquiry && (team || (staff.role === "EMPLOYEE" && estimateInquiry.lead?.ownerId === staff.id))
         ? estimateInquiry.id : null,
     })),
   };
+}
+
+// Callers pass a task taken from readErpWork, which already applied the viewer's task scope.
+export function readErpTaskHistory(taskId: string) {
+  return prisma.taskReviewEvent.findMany({
+    where: { taskId },
+    orderBy: { seq: "asc" },
+    select: { id: true, action: true, body: true, createdAt: true, staff: { select: { name: true } } },
+  });
 }

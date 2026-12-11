@@ -137,6 +137,20 @@
 .facts dd { margin: 0; font-weight: 580; }
 .message { display: grid; gap: 4px; padding-top: 11px; border-top: 1px solid var(--erp-line); }
 .message p { white-space: pre-wrap; }
+.message h3 { font-size: 13px; }
+.timeline { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.timeline li { display: grid; gap: 2px; padding-left: 12px; border-left: 2px solid #cbdaf4; }
+.timeline time { color: var(--erp-muted); font-size: 12px; }
+.frame .task[data-revision] { background: #fdeeee; border-left-color: #c25b5b; color: #7a2626; }
+.assignment textarea {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid #d7dfe8;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
 
 .frame .primary { background: var(--erp-blue); border-color: var(--erp-blue); color: #fff; }
 .frame .primary:hover { background: #163f93; }
