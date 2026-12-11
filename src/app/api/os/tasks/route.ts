@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import type { TaskPriority, TaskStatus } from "@/generated/prisma/client";
+import { Prisma, type TaskPriority, type TaskStatus } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { canSeeAllRecords, isFreelancer, todayKey } from "@/lib/os";
 import { requireStaff } from "@/lib/staff-auth";
@@ -114,9 +114,13 @@ export async function PATCH(request: Request) {
       data.projectId = body.projectId ? String(body.projectId) : null;
     }
 
-    const task = await prisma.task.update({ where: { id }, data });
+    // Estimate-linked tasks must use ERP writes so legacy edits cannot bypass ERP rules.
+    const task = await prisma.task.update({ where: { id, AND: { estimateInquiryId: null } }, data });
     return NextResponse.json({ ok: true, task });
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+      return NextResponse.json({ ok: false, message: "이 화면에서 수정할 수 있는 업무를 찾지 못했습니다." }, { status: 404 });
+    }
     return fail(error);
   }
 }

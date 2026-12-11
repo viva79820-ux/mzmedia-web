@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { readErpEstimate } from "@/lib/erp-read";
+import { erpWorkPath } from "@/lib/erp-schedule";
 import styles from "../../erp.module.css";
+import EstimateTaskForm from "./EstimateTaskForm";
 
 const dateFormat = new Intl.DateTimeFormat("ko-KR", {
   dateStyle: "long",
@@ -10,9 +12,9 @@ const dateFormat = new Intl.DateTimeFormat("ko-KR", {
 
 export default async function ErpEstimatePage({ params }: PageProps<"/erp/estimates/[id]">) {
   const { id } = await params;
-  const inquiry = await readErpEstimate(id);
+  const { inquiry, task, candidates, canManage } = await readErpEstimate(id);
   const received = dateFormat.format(inquiry.createdAt);
-  const owner = inquiry.lead?.owner?.name;
+  const owner = inquiry.lead ? inquiry.lead.owner?.name : task?.assignee?.name;
   const fields = [
     ["고객사", inquiry.companyName],
     ["신청자", inquiry.contactName],
@@ -65,6 +67,14 @@ export default async function ErpEstimatePage({ params }: PageProps<"/erp/estima
             <div><dt>담당자</dt><dd>{owner ?? "미배정"}</dd></div>
             <div><dt>접수 상태</dt><dd>{inquiry.status || "—"}</dd></div>
           </dl>
+          {task ? (
+            <div className={styles.stack}>
+              <p><strong>업무·일정 연결됨</strong><br />{task.title} · {task.dueDate}</p>
+              <Link className={`${styles.button} ${styles.primary}`} href={erpWorkPath(task.dueDate, task.id)}>
+                업무일정표에서 보기
+              </Link>
+            </div>
+          ) : canManage ? <EstimateTaskForm id={id} hasLead={!!inquiry.lead} ownerId={inquiry.lead?.owner?.id} candidates={candidates} /> : null}
         </section>
       </div>
     </>

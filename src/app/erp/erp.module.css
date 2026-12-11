@@ -138,6 +138,24 @@
 .message { display: grid; gap: 4px; padding-top: 11px; border-top: 1px solid var(--erp-line); }
 .message p { white-space: pre-wrap; }
 
+.frame .primary { background: var(--erp-blue); border-color: var(--erp-blue); color: #fff; }
+.frame .primary:hover { background: #163f93; }
+.assignment { min-width: 0; }
+.assignmentRow { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.assignment label { display: grid; min-width: 0; flex: 1 1 115px; gap: 4px; font-weight: 610; }
+.assignment input, .assignment select {
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 1px solid #d7dfe8;
+  border-radius: 6px;
+  font-weight: 400;
+}
+.assignment hr { border-color: var(--erp-line); }
+.assignment button:disabled { opacity: .6; }
+.assignment + p:not(:empty) { margin-top: 8px; }
+.formError { color: #9c2929; }
+
 @media (max-width: 1050px) {
   .columns { grid-template-columns: minmax(0, 1fr); }
 }

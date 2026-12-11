@@ -25,7 +25,7 @@ async function estimateViewer(path: string) {
   if (!canReadEstimates(staff.role)) notFound();
   const where: Prisma.EstimateInquiryWhereInput =
     staff.role === "EMPLOYEE" ? { lead: { ownerId: staff.id } } : {};
-  return { where, canReadBudget: staff.role === "SUPER_ADMIN" };
+  return { where, staff, canReadBudget: staff.role === "SUPER_ADMIN" };
 }
 
 const estimateSummary = {
@@ -49,7 +49,8 @@ export async function readErpEstimates() {
 
 export async function readErpEstimate(id: string) {
   if (!/^[\w-]{1,128}$/.test(id) || /\s/.test(id)) notFound();
-  const { where, canReadBudget } = await estimateViewer(`/erp/estimates/${id}`);
+  const { where, staff, canReadBudget } = await estimateViewer(`/erp/estimates/${id}`);
+  const canManage = isManagerPlus(staff.role);
   const inquiry = await prisma.estimateInquiry.findFirst({
     where: { ...where, id },
     select: {
@@ -60,10 +61,18 @@ export async function readErpEstimate(id: string) {
       dueDate: true,
       message: true,
       budgetLabel: canReadBudget,
+      lead: { select: { owner: { select: { id: true, name: true } } } },
+      task: { select: { id: true, title: true, dueDate: true, assigneeId: true, assignee: { select: { name: true } } } },
     },
   });
   if (!inquiry) notFound();
-  return inquiry;
+  const task = inquiry.task && (canManage || inquiry.task.assigneeId === staff.id) ? inquiry.task : null;
+  const candidates = canManage && !task ? await prisma.staff.findMany({
+    where: { active: true, role: { in: ["SUPER_ADMIN", "MANAGER", "EMPLOYEE"] } },
+    select: { id: true, name: true, role: true },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+  }) : [];
+  return { inquiry, task, candidates, canManage };
 }
 
 export async function readErpWork(firstDay: string, nextWeek: string, path: string) {
@@ -87,8 +96,17 @@ export async function readErpWork(firstDay: string, nextWeek: string, path: stri
       startDate: true,
       dueDate: true,
       assignee: { select: { name: true } },
+      reviewer: { select: { name: true } },
+      estimateInquiry: { select: { id: true, lead: { select: { ownerId: true } } } },
     },
     orderBy: [{ dueDate: "asc" }, { id: "asc" }],
   });
-  return { team, tasks };
+  return {
+    team,
+    tasks: tasks.map(({ estimateInquiry, ...task }) => ({
+      ...task,
+      sourceId: estimateInquiry && (team || (staff.role === "EMPLOYEE" && estimateInquiry.lead?.ownerId === staff.id))
+        ? estimateInquiry.id : null,
+    })),
+  };
 }
