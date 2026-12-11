@@ -8,6 +8,7 @@ import {
   JOB_LOCATIONS,
   POST_TYPE_LABEL,
 } from "@/lib/job-categories";
+import { styles } from "@/components/catalog/Catalog";
 
 type JobFormProps = {
   defaultType?: "REQUEST" | "PROMOTE";
@@ -62,20 +63,14 @@ export function JobForm({ defaultType = "REQUEST" }: JobFormProps) {
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="rounded-[1.75rem] border border-line bg-white p-6 shadow-[0_20px_50px_rgba(16,20,26,0.06)] md:p-8"
-    >
-      <div className="grid gap-5 md:grid-cols-2">
-        <fieldset className="md:col-span-2">
-          <legend className="mb-2 text-sm font-medium text-ink">공고 유형</legend>
-          <div className="flex flex-wrap gap-3">
+    <form onSubmit={handleSubmit} className={`${styles.panel} ${styles.stack}`}>
+      <div className={styles.fields}>
+        <fieldset className={styles.wide}>
+          <legend>공고 유형</legend>
+          <div className={styles.choices}>
             {(Object.keys(POST_TYPE_LABEL) as Array<"REQUEST" | "PROMOTE">).map(
               (type) => (
-                <label
-                  key={type}
-                  className="inline-flex items-center gap-2 rounded-full border border-line bg-paper px-4 py-2 text-sm"
-                >
+                <label key={type} className={styles.choice}>
                   <input
                     type="radio"
                     name="type"
@@ -90,14 +85,9 @@ export function JobForm({ defaultType = "REQUEST" }: JobFormProps) {
           </div>
         </fieldset>
 
-        <label className="block text-sm">
-          <span className="mb-2 block font-medium text-ink">카테고리</span>
-          <select
-            required
-            name="category"
-            defaultValue=""
-            className="w-full rounded-xl border border-line bg-paper px-4 py-3 outline-none transition focus:border-accent"
-          >
+        <label className={styles.field}>
+          카테고리
+          <select required name="category" defaultValue="">
             <option value="" disabled>
               선택해 주세요
             </option>
@@ -109,13 +99,9 @@ export function JobForm({ defaultType = "REQUEST" }: JobFormProps) {
           </select>
         </label>
 
-        <label className="block text-sm">
-          <span className="mb-2 block font-medium text-ink">지역</span>
-          <select
-            name="location"
-            defaultValue=""
-            className="w-full rounded-xl border border-line bg-paper px-4 py-3 outline-none transition focus:border-accent"
-          >
+        <label className={styles.field}>
+          지역
+          <select name="location" defaultValue="">
             <option value="">선택 안 함</option>
             {JOB_LOCATIONS.map((location) => (
               <option key={location} value={location}>
@@ -125,66 +111,45 @@ export function JobForm({ defaultType = "REQUEST" }: JobFormProps) {
           </select>
         </label>
 
-        <label className="block text-sm md:col-span-2">
-          <span className="mb-2 block font-medium text-ink">제목</span>
+        <label className={`${styles.field} ${styles.wide}`}>
+          제목
           <input
             required
             name="title"
             maxLength={120}
-            className="w-full rounded-xl border border-line bg-paper px-4 py-3 outline-none transition focus:border-accent"
-            placeholder="예: 제품 소개 숏폼 영상 편집 의뢰"
+            placeholder="공고 제목을 입력해 주세요"
           />
         </label>
 
-        <label className="block text-sm">
-          <span className="mb-2 block font-medium text-ink">예산 (선택)</span>
-          <input
-            name="budget"
-            className="w-full rounded-xl border border-line bg-paper px-4 py-3 outline-none transition focus:border-accent"
-            placeholder="예: 50만 원 / 협의"
-          />
+        <label className={styles.field}>
+          예산 (선택)
+          <input name="budget" placeholder="협의 또는 예산" />
         </label>
 
-        <label className="block text-sm">
-          <span className="mb-2 block font-medium text-ink">연락처 (선택)</span>
-          <input
-            name="contact"
-            className="w-full rounded-xl border border-line bg-paper px-4 py-3 outline-none transition focus:border-accent"
-            placeholder="전화, 이메일, 카카오 등"
-          />
+        <label className={styles.field}>
+          연락처 (선택)
+          <input name="contact" placeholder="전화, 이메일, 카카오 등" />
         </label>
 
-        <label className="block text-sm md:col-span-2">
-          <span className="mb-2 block font-medium text-ink">상세 내용</span>
+        <label className={`${styles.field} ${styles.wide}`}>
+          상세 내용
           <textarea
             required
             name="content"
             rows={10}
             minLength={10}
-            className="w-full resize-y rounded-xl border border-line bg-paper px-4 py-3 outline-none transition focus:border-accent"
-            placeholder="작업 범위, 일정, 참고 자료, 희망 조건 등을 적어 주세요."
+            placeholder="작업 범위, 일정, 참고 자료, 희망 조건을 적어 주세요."
           />
         </label>
       </div>
 
-      {error && (
-        <p className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </p>
-      )}
+      {error ? <p className={styles.error}>{error}</p> : null}
 
-      <div className="mt-6 flex flex-wrap items-center gap-3">
-        <button
-          type="submit"
-          disabled={loading}
-          className="rounded-full bg-ink px-5 py-3 text-sm font-semibold text-white transition hover:bg-ink-soft disabled:opacity-60"
-        >
+      <div className={styles.actions}>
+        <button className={`${styles.button} ${styles.primary}`} type="submit" disabled={loading}>
           {loading ? "등록 중…" : "공고 등록"}
         </button>
-        <Link
-          href="/jobs"
-          className="rounded-full border border-line px-5 py-3 text-sm font-semibold text-ink-soft"
-        >
+        <Link className={`${styles.button} ${styles.outline}`} href="/jobs">
           목록으로
         </Link>
       </div>
