@@ -75,10 +75,16 @@ export async function POST(request: Request) {
     }
 
     if (!serviceName && body.categorySlug?.trim()) {
+      const slug = body.categorySlug.trim();
       const category = await prisma.serviceCategory.findFirst({
-        where: { slug: body.categorySlug.trim(), published: true },
+        where: { slug, published: true },
       });
+      const publicServiceNames: Record<string, string> = {
+        rental: "장비 렌탈",
+        lectures: "온라인·오프라인 강의",
+      };
       if (category) serviceName = category.name;
+      else if (publicServiceNames[slug]) serviceName = publicServiceNames[slug];
     }
 
     const expectedAmount =
