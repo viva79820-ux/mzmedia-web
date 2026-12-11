@@ -21,7 +21,6 @@ async function syncPublishedCatalog() {
         name: live.name,
         description: live.description,
         sortOrder: live.sortOrder,
-        published: true,
       },
     });
     return;

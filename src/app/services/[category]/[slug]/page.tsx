@@ -80,6 +80,12 @@ export default async function ServiceProductPage({ params }: Props) {
       <CatalogContent>
         <div className={styles.split}>
           <div className={styles.stack}>
+            {product.thumbnailUrl ? (
+              <figure className={styles.visual}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- Catalog thumbnails can use any image host. */}
+                <img src={product.thumbnailUrl} alt={`${product.name} 상품 이미지`} />
+              </figure>
+            ) : null}
             <div className={styles.range}>
               <h2>작업 범위</h2>
               <p>{product.description || product.summary}</p>
