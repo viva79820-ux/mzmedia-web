@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 
 type Reply = {
@@ -8,8 +8,12 @@ type Reply = {
   items?: { text: string; href: string }[];
   confirmation?: string;
   followUp?: boolean;
+  pcJobId?: string;
   preview?: { title: string; project: string; assignee: string; dueDate: string };
 };
+
+type PcJob = { id: string; prompt: string; status: "queued" | "running" | "review"; result?: string };
+const pcLabels = { queued: "회사 PC 작업 대기", running: "회사 PC에서 작업 중", review: "초안 완료 · 담당자 검토 대기" };
 
 type Turn = Reply & { id: string; speaker: "user" | "assistant" };
 
@@ -18,6 +22,24 @@ export function OperationsAssistant() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
   const [followUp, setFollowUp] = useState("");
+  const [pcJob, setPcJob] = useState<PcJob | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    async function update() {
+      try {
+        const response = await fetch("/api/os/pc-job", { cache: "no-store" });
+        if (!response.ok) return;
+        const data = await response.json() as { job: PcJob | null };
+        if (active) setPcJob(data.job);
+      } catch {
+        // The next poll retries temporary network failures.
+      }
+    }
+    void update();
+    const timer = setInterval(update, 3500);
+    return () => { active = false; clearInterval(timer); };
+  }, []);
 
   function append(speaker: Turn["speaker"], reply: Reply) {
     setTurns(current => [...current, { ...reply, id: crypto.randomUUID(), speaker }]);
@@ -44,11 +66,18 @@ export function OperationsAssistant() {
     }
   }
 
+  function renderPcJob(job: PcJob) {
+    return <div className="mt-2 space-y-2 text-sm">
+      <p>{pcLabels[job.status]}</p>
+      {job.result && <Link className="text-accent underline" href={job.result}>Drive 작업 지시서 초안 열기</Link>}
+    </div>;
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 py-6 md:py-12">
       <div>
         <h1 className="text-3xl font-bold tracking-tight text-ink">엠지몬에게 업무 지시</h1>
-        <p className="mt-2 text-sm text-muted">ERP의 납기와 지연 업무를 확인하거나 프로젝트에 할 일을 등록합니다.</p>
+        <p className="mt-2 text-sm text-muted">납기 조회, 할 일 등록, 회사 PC의 KSERS 영상 작업 지시서 작성까지 대화에서 처리합니다.</p>
       </div>
       {turns.length === 0 && (
         <button type="button" onClick={() => send("오늘 납기와 지연된 작업 알려줘")}
@@ -57,9 +86,16 @@ export function OperationsAssistant() {
         </button>
       )}
       <div className="flex flex-col gap-3" aria-live="polite">
+        {pcJob && !turns.some(turn => turn.pcJobId === pcJob.id) && (
+          <article className="rounded-2xl border border-line bg-white px-4 py-3">
+            <p className="text-sm">{pcJob.prompt}</p>
+            {renderPcJob(pcJob)}
+          </article>
+        )}
         {turns.map(turn => (
           <article key={turn.id} className={turn.speaker === "user" ? "ml-auto max-w-[88%] rounded-2xl bg-ink px-4 py-3 text-white" : "w-full rounded-2xl border border-line bg-white px-4 py-3"}>
             <p className="whitespace-pre-wrap break-words text-sm">{turn.text}</p>
+            {turn.pcJobId && pcJob?.id === turn.pcJobId && renderPcJob(pcJob)}
             {turn.items?.length ? <ul className="mt-3 space-y-2 text-sm">{turn.items.map((item, i) => (
               <li key={item.href + i}><Link className="text-accent underline" href={item.href}>{item.text}</Link></li>
             ))}</ul> : null}

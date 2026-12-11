@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { isPmDriveCommand, queuePmJob } from "@/lib/office/pc-jobs";
 import { getSessionStaff } from "@/lib/staff-auth";
 
 export const runtime = "nodejs";
@@ -172,6 +173,10 @@ export async function POST(request: Request) {
     if (confirmation) return await createConfirmedTask(confirmation, staff.id);
     const prompt = field(body.prompt, 1000);
     if (!prompt) return answer("명령을 1~1,000자로 입력해 주세요.");
+    if (isPmDriveCommand(prompt)) {
+      const job = await queuePmJob(staff.id, prompt);
+      return answer("현재 회사 PC에 KSERS 오프닝 영상 작업 지시서 초안을 배정했습니다.", { pcJobId: job.id });
+    }
     if (/(납기|마감|기한|지연|밀린)/.test(prompt) && /알려|보여|조회|현황|정리|확인/.test(prompt) &&
         !/추가|등록|만들|수정|삭제|변경|완료해|발송/.test(prompt)) {
       return await deadlines(prompt);
