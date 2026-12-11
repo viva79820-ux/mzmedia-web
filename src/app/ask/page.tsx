@@ -1,11 +1,20 @@
 import type { Metadata } from "next";
-import { HomeChat } from "@/components/home/HomeChat";
+import { AskRoom } from "@/components/customer/AskRoom";
+import { CustomerFrame } from "@/components/customer/CustomerFrame";
 
 export const metadata: Metadata = {
   title: "AI에게 물어보기",
-  description: "마케팅부터 영상·디자인·웹·앱 개발까지. 기업에 필요한 솔루션을 엠지미디어에서 찾아보세요.",
+  description: "엠지미디어의 서비스나 견적 절차가 궁금할 때 질문해 보세요.",
 };
 
 export default function AskPage() {
-  return <HomeChat />;
+  return (
+    <CustomerFrame
+      title="AI에게 물어보기"
+      description="엠지미디어의 서비스나 견적 절차가 궁금할 때 질문해 보세요."
+      action={{ href: "/estimate", label: "견적 문의" }}
+    >
+      <AskRoom />
+    </CustomerFrame>
+  );
 }

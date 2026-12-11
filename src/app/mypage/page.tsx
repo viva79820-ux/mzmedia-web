@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { CustomerFrame } from "@/components/customer/CustomerFrame";
 import { MyInquiries } from "@/components/home/MyInquiries";
 import { getSessionUser } from "@/lib/auth";
 
@@ -7,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "마이페이지",
-  description: "1:1 문의 접수와 답변을 확인합니다.",
+  description: "내가 남긴 1:1 문의와 답변을 확인합니다.",
 };
 
 export default async function MyPage() {
@@ -15,15 +16,22 @@ export default async function MyPage() {
   if (!user) redirect("/auth/login?next=/mypage");
 
   return (
-    <section className="bg-paper py-12 md:py-16">
-      <div className="site-shell max-w-3xl">
-        <p className="text-sm font-semibold tracking-[0.14em] text-accent">MY PAGE</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-ink">1:1 문의</h1>
-        <p className="mt-3 text-sm leading-6 text-muted">
-          {user.name}님의 문의입니다. 대표가 답하면 이 화면에 표시됩니다. 문자나 이메일로 자동 발송하지 않습니다.
-        </p>
-        <MyInquiries />
+    <CustomerFrame
+      title="마이페이지"
+      description="내가 남긴 1:1 문의와 답변을 확인합니다."
+      action={{ href: "/inquiries", label: "새 문의 남기기" }}
+    >
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(260px,0.85fr)]">
+        <section className="rounded-[11px] border border-line bg-white p-6">
+          <h2 className="text-[1.35rem] font-semibold tracking-[-0.03em] text-ink md:text-[1.7rem]">내 문의</h2>
+          <p className="mt-2 text-sm leading-6 text-muted">{user.name}님의 문의입니다. 답변은 이 화면에서 확인합니다.</p>
+          <MyInquiries />
+        </section>
+        <aside className="rounded-[11px] border border-line bg-paper p-6">
+          <h2 className="text-[1.35rem] font-semibold tracking-[-0.03em] text-ink">문의 확인 안내</h2>
+          <p className="mt-3 text-sm leading-6 text-ink-soft">접수한 문의의 제목을 선택하면 본문과 답변을 확인할 수 있습니다.</p>
+        </aside>
       </div>
-    </section>
+    </CustomerFrame>
   );
 }

@@ -23,6 +23,7 @@ export async function POST(request: Request) {
       message?: string;
       privacyAgreed?: boolean;
       productId?: string;
+      categorySlug?: string;
       selection?: EstimateSelection;
     };
 
@@ -52,8 +53,8 @@ export async function POST(request: Request) {
     let serviceName = "";
 
     if (body.productId) {
-      product = await prisma.serviceProduct.findUnique({
-        where: { id: body.productId },
+      product = await prisma.serviceProduct.findFirst({
+        where: { id: body.productId, published: true, category: { published: true } },
       });
       if (product) {
         serviceName = product.name;
@@ -71,6 +72,13 @@ export async function POST(request: Request) {
           estimate: result,
         };
       }
+    }
+
+    if (!serviceName && body.categorySlug?.trim()) {
+      const category = await prisma.serviceCategory.findFirst({
+        where: { slug: body.categorySlug.trim(), published: true },
+      });
+      if (category) serviceName = category.name;
     }
 
     const expectedAmount =

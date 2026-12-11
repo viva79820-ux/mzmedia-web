@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 type Row = {
@@ -18,46 +19,63 @@ export function MyInquiries() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
 
-  async function load() {
-    const response = await fetch("/api/home/inquiry");
-    const body = (await response.json()) as { inquiries?: Row[]; error?: string };
-    if (!response.ok) {
-      setError(body.error || "문의 현황을 불러오지 못했습니다.");
-      setReady(true);
-      return;
-    }
-    setRows(body.inquiries ?? []);
-    setReady(true);
-  }
-
   useEffect(() => {
-    load().catch(() => setError("문의 현황을 불러오지 못했습니다."));
+    let cancelled = false;
+    fetch("/api/home/inquiry")
+      .then(async (response) => {
+        const body = (await response.json().catch(() => null)) as { inquiries?: Row[]; error?: string } | null;
+        if (cancelled) return;
+        if (!response.ok) {
+          setError(body?.error || "문의 현황을 불러오지 못했습니다.");
+          setReady(true);
+          return;
+        }
+        setRows(body?.inquiries ?? []);
+        setReady(true);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setError("문의 현황을 불러오지 못했습니다.");
+          setReady(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
+  if (!ready) return <p className="mt-4 text-sm text-muted">문의 현황을 불러오는 중입니다.</p>;
+  if (error) return <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>;
+  if (rows.length === 0) {
+    return (
+      <div className="mt-4">
+        <p className="text-sm leading-6 text-ink-soft">아직 접수한 문의가 없습니다.</p>
+        <Link href="/inquiries" className="mt-4 inline-flex min-h-11 items-center rounded-md border border-[#d4dfe8] px-4 text-sm font-semibold text-accent">
+          1:1 문의 남기기
+        </Link>
+      </div>
+    );
+  }
+
   return (
-    <div className="mt-8 grid gap-3">
-      <h2 className="text-lg font-bold text-ink">문의 현황</h2>
-      {error ? <p className="text-sm text-red-700">{error}</p> : null}
-      {!ready ? <p className="text-sm text-muted">문의 현황을 불러오는 중입니다.</p> : null}
-      {ready && rows.length === 0 ? <p className="text-sm text-muted">아직 접수한 문의가 없습니다.</p> : null}
-      {rows.map((row) => (
-        <article key={row.id} className="rounded-3xl border border-line bg-white p-5 text-sm leading-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <b className="text-ink">{row.status}</b>
-            <span className="text-xs text-muted">{new Date(row.createdAt).toLocaleString("ko-KR")}</span>
-          </div>
-          {row.companyName ? <p className="mt-2 text-ink-soft">{row.companyName}</p> : null}
-          <p className="mt-2 whitespace-pre-wrap text-ink">{row.message}</p>
-          {row.reply ? (
-            <div className="mt-4 rounded-2xl bg-paper px-4 py-3">
-              <b className="text-xs text-muted">대표 답변</b>
-              <p className="mt-1 whitespace-pre-wrap text-ink">{row.reply}</p>
-            </div>
-          ) : (
-            <p className="mt-3 text-muted">답변 전입니다.</p>
-          )}
-        </article>
-      ))}
+    <div className="mt-4 grid gap-2">
+      {rows.map((row) => {
+        const title = row.companyName || row.question || "문의";
+        const answered = row.status === "답변 완료";
+        return (
+          <details key={row.id} className="rounded-md border border-line px-4 py-3">
+            <summary className="cursor-pointer text-sm font-semibold text-ink">
+              {title} · {answered ? "답변 완료" : "접수 완료"}
+            </summary>
+            <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-ink">{row.message}</p>
+            {row.reply ? (
+              <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-ink-soft">{row.reply}</p>
+            ) : (
+              <p className="mt-3 text-sm text-muted">답변 전입니다.</p>
+            )}
+          </details>
+        );
+      })}
     </div>
   );
 }
