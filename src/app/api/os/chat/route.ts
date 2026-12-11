@@ -1,10 +1,18 @@
 import { NextResponse } from "next/server";
+import { StaffRole } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/db";
-import { chatPreview, hasMoney, otherRecipients } from "@/lib/chat";
+import { chatPreview, hasMoney } from "@/lib/chat";
 import { canAssignWork, isProductionRole } from "@/lib/calendar";
 import { requireStaff } from "@/lib/staff-auth";
 
 export const runtime = "nodejs";
+
+const managerRoles = Object.values(StaffRole).filter(canAssignWork);
+const assignedRoles = Object.values(StaffRole).filter(isProductionRole);
+
+function roomSources(scope: { customerName?: string; assigneeId?: string }) {
+  return { slot: scope, inbox: { ...scope, kind: "업무" } };
+}
 
 function fail(error: unknown) {
   if (error instanceof Error && error.message === "UNAUTHORIZED") {
@@ -26,14 +34,15 @@ function seoulStamp() {
 }
 
 async function customerNames(staffId: string, production: boolean) {
+  const sources = roomSources(production ? { assigneeId: staffId } : {});
   const [slots, inbox] = await Promise.all([
     prisma.workSlot.findMany({
-      where: production ? { assigneeId: staffId } : {},
+      where: sources.slot,
       select: { customerName: true },
       distinct: ["customerName"],
     }),
     prisma.inboxItem.findMany({
-      where: production ? { assigneeId: staffId, kind: "업무" } : { kind: "업무" },
+      where: sources.inbox,
       select: { customerName: true },
       distinct: ["customerName"],
     }),
@@ -44,7 +53,7 @@ async function customerNames(staffId: string, production: boolean) {
 export async function GET(request: Request) {
   try {
     const staff = await requireStaff();
-    if (!["SUPER_ADMIN", "MANAGER", "EMPLOYEE", "FREELANCER"].includes(staff.role)) {
+    if (!canAssignWork(staff.role) && !isProductionRole(staff.role)) {
       return NextResponse.json({ ok: false }, { status: 403 });
     }
     const production = isProductionRole(staff.role);
@@ -63,7 +72,7 @@ export async function GET(request: Request) {
     const [messages, works] = await Promise.all([
       prisma.chatMessage.findMany({
         where: { roomId: room.id },
-        orderBy: { createdAt: "asc" },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: 200,
       }),
       prisma.inboxItem.findMany({
@@ -76,7 +85,7 @@ export async function GET(request: Request) {
       customerName,
       canRecord: canAssignWork(staff.role),
       works: canAssignWork(staff.role) ? works : [],
-      messages: messages.map((message) => ({
+      messages: messages.reverse().map((message) => ({
         id: message.id,
         authorName: message.authorName,
         body: message.body,
@@ -93,7 +102,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const staff = await requireStaff();
-    if (!["SUPER_ADMIN", "MANAGER", "EMPLOYEE", "FREELANCER"].includes(staff.role)) {
+    if (!canAssignWork(staff.role) && !isProductionRole(staff.role)) {
       return NextResponse.json({ ok: false }, { status: 403 });
     }
     const production = isProductionRole(staff.role);
@@ -134,36 +143,24 @@ export async function POST(request: Request) {
           recordedItemId: inboxItemId,
         },
       });
-      const [managers, assignees] = await Promise.all([
-        tx.staff.findMany({
-          where: { active: true, role: { in: ["SUPER_ADMIN", "MANAGER"] } },
-          select: { id: true },
-        }),
-        tx.workSlot.findMany({
-          where: { customerName },
-          select: { assigneeId: true },
-          distinct: ["assigneeId"],
-        }),
-      ]);
-      const inboxAssignees = await tx.inboxItem.findMany({
-        where: { customerName, assigneeId: { not: null } },
-        select: { assigneeId: true },
-      });
-      const candidateIds = [
-        ...assignees.map((row) => row.assigneeId),
-        ...inboxAssignees.map((row) => row.assigneeId || ""),
-      ].filter(Boolean);
-      const activePeople = await tx.staff.findMany({
-        where: { active: true, id: { in: candidateIds } },
+      const sources = roomSources({ customerName });
+      const recipients = await tx.staff.findMany({
+        where: {
+          active: true,
+          id: { not: staff.id },
+          OR: [
+            { role: { in: managerRoles } },
+            {
+              role: { in: assignedRoles },
+              OR: [{ workSlots: { some: sources.slot } }, { inboxAssigned: { some: sources.inbox } }],
+            },
+          ],
+        },
         select: { id: true },
       });
-      const ids = otherRecipients(
-        [...managers.map((person) => person.id), ...activePeople.map((person) => person.id)],
-        staff.id,
-      );
-      if (ids.length > 0) {
+      if (recipients.length > 0) {
         await tx.osNotification.createMany({
-          data: ids.map((staffId) => ({
+          data: recipients.map(({ id: staffId }) => ({
             staffId,
             kind: "GENERAL" as const,
             title: "프로젝트 대화",

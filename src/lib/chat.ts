@@ -17,7 +17,3 @@ export function chatPreview(customerName: string, text: string) {
     .slice(0, 80);
   return `${customerName} · ${plain}`;
 }
-
-export function otherRecipients(ids: string[], senderId: string) {
-  return [...new Set(ids)].filter((id) => id && id !== senderId);
-}
