@@ -8,8 +8,9 @@ import { safeNext } from "@/lib/safe-next";
 export function LoginForm({ staff = false }: { staff?: boolean }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = staff ? "/os" : safeNext(searchParams.get("next"), "/jobs");
+  const next = staff ? "/os" : safeNext(searchParams.get("next"), "/mypage");
   const forInquiry = next.startsWith("/inquiries");
+  const forJobs = next.startsWith("/jobs");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -51,6 +52,10 @@ export function LoginForm({ staff = false }: { staff?: boolean }) {
         <p className="mb-5 rounded-2xl bg-paper px-4 py-3 text-sm leading-6 text-ink-soft">
           아이디가 있으면 로그인합니다. 없으면 아래 회원가입으로 만든 뒤 1:1 문의를 남깁니다.
         </p>
+      ) : forJobs ? (
+        <p className="mb-5 rounded-2xl bg-paper px-4 py-3 text-sm leading-6 text-ink-soft">
+          공고 등록을 위해 로그인해 주세요. 로그인 후 작성 중이던 공고로 돌아갑니다.
+        </p>
       ) : null}
       <label className="block text-sm">
         <span className="mb-2 block font-medium text-ink">{staff ? "회사 메일 또는 직원 아이디" : "아이디"}</span>
@@ -81,7 +86,7 @@ export function LoginForm({ staff = false }: { staff?: boolean }) {
       <button
         type="submit"
         disabled={loading}
-        className="mt-6 w-full rounded-full bg-ink px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-ink-soft disabled:opacity-60"
+        className={`mt-6 w-full rounded-full px-5 py-3.5 text-sm font-semibold text-white transition disabled:opacity-60 ${staff ? "bg-ink hover:bg-ink-soft" : "bg-accent hover:bg-accent-deep"}`}
       >
         {loading ? "로그인 중…" : "로그인"}
       </button>

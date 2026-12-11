@@ -8,8 +8,9 @@ import { safeNext } from "@/lib/safe-next";
 export function SignupForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = safeNext(searchParams.get("next"), "/jobs/new");
+  const next = safeNext(searchParams.get("next"), "/mypage");
   const forInquiry = next.startsWith("/mypage") || next.startsWith("/inquiries");
+  const forJobs = next.startsWith("/jobs");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -55,6 +56,10 @@ export function SignupForm() {
       {forInquiry ? (
         <p className="mb-5 rounded-2xl bg-paper px-4 py-3 text-sm leading-6 text-ink-soft">
           1:1 문의는 회원가입 후 이용합니다. 접수한 내용과 대표 답변은 마이페이지에서 확인합니다.
+        </p>
+      ) : forJobs ? (
+        <p className="mb-5 rounded-2xl bg-paper px-4 py-3 text-sm leading-6 text-ink-soft">
+          공고 등록은 회원가입 후 이용합니다. 가입이 끝나면 작성 중이던 공고로 돌아갑니다.
         </p>
       ) : null}
       <div className="grid gap-5 md:grid-cols-2">
@@ -144,7 +149,7 @@ export function SignupForm() {
       <button
         type="submit"
         disabled={loading}
-        className="mt-6 w-full rounded-full bg-ink px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-ink-soft disabled:opacity-60"
+        className="mt-6 w-full rounded-full bg-accent px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-accent-deep disabled:opacity-60"
       >
         {loading ? "가입 중…" : "회원가입"}
       </button>
