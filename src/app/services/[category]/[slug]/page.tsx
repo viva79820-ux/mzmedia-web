@@ -1,34 +1,45 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { EstimateWidget } from "@/components/EstimateWidget";
-import { PageHero } from "@/components/PageHero";
+import {
+  CatalogButton,
+  CatalogContent,
+  CatalogHero,
+  CatalogShell,
+  CatalogTextLink,
+  Facts,
+  SectionTop,
+  ServiceCard,
+  styles,
+} from "@/components/catalog/Catalog";
 import {
   SALE_MODE_LABEL,
   formatPriceLabel,
-  parseEstimateRule,
   parseFaqItems,
   parseStringList,
   type SaleMode,
 } from "@/lib/catalog";
-import { ensureCatalogSeeded } from "@/lib/catalog-db";
-import { prisma } from "@/lib/db";
+import {
+  estimateHref,
+  loadPublishedProduct,
+  loadRelatedProducts,
+} from "@/lib/public-catalog";
 
 export const dynamic = "force-dynamic";
 
-type Props = {
-  params: Promise<{ category: string; slug: string }>;
+type Props = { params: Promise<{ category: string; slug: string }> };
+
+const preparation: Record<string, string[]> = {
+  "online-marketing": ["운영 중인 채널 주소", "소개하고 싶은 상품 또는 서비스", "희망 운영 기간과 목표"],
+  video: ["촬영 날짜와 장소", "원하는 납품 형태와 길이", "참고 영상 또는 기존 원본"],
+  "personal-event": ["행사 날짜와 장소", "원하는 촬영 시간대", "사진·영상 납품 형태"],
+  "web-it": ["현재 사이트 주소 또는 참고 사이트", "필요한 페이지와 기능", "희망 공개 일정"],
+  "design-print": ["사용처와 필요한 규격", "문구, 로고, 사진 등 기존 자료", "참고 디자인과 희망 납기"],
+  "youtube-live": ["행사 일정과 장소", "송출 채널과 중계 시간", "현장 장비 및 인터넷 환경"],
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { category: categorySlug, slug } = await params;
-  await ensureCatalogSeeded();
-  const product = await prisma.serviceProduct.findFirst({
-    where: {
-      slug,
-      published: true,
-      category: { slug: categorySlug, published: true },
-    },
-  });
+  const product = await loadPublishedProduct(categorySlug, slug);
   if (!product) return { title: "서비스" };
   return {
     title: product.metaTitle || product.name,
@@ -43,169 +54,122 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ServiceProductPage({ params }: Props) {
   const { category: categorySlug, slug } = await params;
-  await ensureCatalogSeeded();
-  const product = await prisma.serviceProduct.findFirst({
-    where: {
-      slug,
-      published: true,
-      category: { slug: categorySlug, published: true },
-    },
-    include: { category: true },
-  });
+  const product = await loadPublishedProduct(categorySlug, slug);
   if (!product) notFound();
 
+  const related = await loadRelatedProducts(product.categoryId, product.id);
   const scopeItems = parseStringList(product.scopeItems);
   const clientMaterials = parseStringList(product.clientMaterials);
   const processSteps = parseStringList(product.processSteps);
   const faqItems = parseFaqItems(product.faqItems);
-  const rule = parseEstimateRule(product.estimateRule);
+  const mode = product.saleMode as SaleMode;
+  const materials = clientMaterials.length
+    ? clientMaterials
+    : preparation[product.category.slug] || ["작업 목적", "참고 자료", "희망 일정"];
 
   return (
-    <>
-      <PageHero
-        eyebrow={product.category.name}
+    <CatalogShell>
+      <CatalogHero
         title={product.name}
-        description={product.summary || product.description}
+        description={product.summary}
+        crumbs={[
+          { href: "/services", label: "서비스" },
+          { href: `/services/${product.category.slug}`, label: product.category.name },
+        ]}
       />
-      <section className="bg-white py-14 md:py-20">
-        <div className="site-shell grid gap-10 lg:grid-cols-[1.1fr_0.9fr]">
-          <div className="space-y-8">
-            <div className="overflow-hidden rounded-[1.5rem] border border-line bg-paper-deep">
-              <div className="aspect-[16/9]">
-                {product.thumbnailUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={product.thumbnailUrl}
-                    alt={product.name}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="flex h-full items-center justify-center text-muted">
-                    MZ MEDIA
-                  </div>
-                )}
-              </div>
+      <CatalogContent>
+        <div className={styles.split}>
+          <div className={styles.stack}>
+            <div className={styles.range}>
+              <h2>작업 범위</h2>
+              <p>{product.description || product.summary}</p>
             </div>
-
-            <dl className="grid gap-4 sm:grid-cols-3">
-              <div className="rounded-2xl border border-line bg-paper p-4">
-                <dt className="text-xs text-muted">시작가격</dt>
-                <dd className="mt-1 font-semibold text-ink">
-                  {formatPriceLabel(product.startingPrice)}
-                </dd>
-              </div>
-              <div className="rounded-2xl border border-line bg-paper p-4">
-                <dt className="text-xs text-muted">제작기간</dt>
-                <dd className="mt-1 font-semibold text-ink">
-                  {product.durationLabel || "상담 후 확정"}
-                </dd>
-              </div>
-              <div className="rounded-2xl border border-line bg-paper p-4">
-                <dt className="text-xs text-muted">판매방식</dt>
-                <dd className="mt-1 font-semibold text-ink">
-                  {SALE_MODE_LABEL[product.saleMode as SaleMode]}
-                </dd>
-              </div>
-            </dl>
-
-            {product.description && (
-              <section>
-                <h2 className="font-display text-xl font-bold text-ink">소개</h2>
-                <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-muted">
-                  {product.description}
-                </p>
-              </section>
-            )}
-
-            {scopeItems.length > 0 && (
-              <section>
-                <h2 className="font-display text-xl font-bold text-ink">
-                  기본 제공범위
-                </h2>
-                <ul className="mt-3 space-y-2 text-sm text-ink-soft">
-                  {scopeItems.map((item) => (
-                    <li key={item}>• {item}</li>
-                  ))}
-                </ul>
-              </section>
-            )}
-
-            {clientMaterials.length > 0 && (
-              <section>
-                <h2 className="font-display text-xl font-bold text-ink">
-                  고객 준비자료
-                </h2>
-                <ul className="mt-3 space-y-2 text-sm text-ink-soft">
-                  {clientMaterials.map((item) => (
-                    <li key={item}>• {item}</li>
-                  ))}
-                </ul>
-              </section>
-            )}
-
-            <section>
-              <h2 className="font-display text-xl font-bold text-ink">
-                기본 수정 횟수
-              </h2>
-              <p className="mt-3 text-sm text-muted">
-                {product.revisionCount || "상담 후 확정"}
-              </p>
+            {scopeItems.length > 0 ? (
+              <ul className={styles.list}>
+                {scopeItems.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            ) : null}
+            <section className={styles.block}>
+              <h2>미리 준비하면 좋은 자료</h2>
+              <ul className={styles.list}>
+                {materials.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
             </section>
-
-            {processSteps.length > 0 && (
-              <section>
-                <h2 className="font-display text-xl font-bold text-ink">
-                  작업 진행 과정
-                </h2>
-                <ol className="mt-3 space-y-2 text-sm text-ink-soft">
-                  {processSteps.map((item, index) => (
-                    <li key={item}>
-                      {index + 1}. {item}
-                    </li>
+            <section className={styles.block}>
+              <h2>진행 순서</h2>
+              {processSteps.length > 0 ? (
+                <ol className={styles.list}>
+                  {processSteps.map((item) => (
+                    <li key={item}>{item}</li>
                   ))}
                 </ol>
-              </section>
-            )}
-
-            <section>
-              <h2 className="font-display text-xl font-bold text-ink">
-                관련 포트폴리오
-              </h2>
-              <p className="mt-3 text-sm text-muted">
-                등록된 포트폴리오가 있으면 이 영역에 연결됩니다.
-              </p>
+              ) : (
+                <p>
+                  요청 사항을 확인한 뒤 작업 범위와 일정을 협의합니다. 제작과 검수 방법은 상담에서 함께 정합니다.
+                </p>
+              )}
             </section>
-
-            {faqItems.length > 0 && (
-              <section>
-                <h2 className="font-display text-xl font-bold text-ink">FAQ</h2>
-                <div className="mt-3 space-y-3">
-                  {faqItems.map((item) => (
-                    <details
-                      key={item.q}
-                      className="rounded-2xl border border-line bg-paper px-4 py-3"
-                    >
-                      <summary className="cursor-pointer font-medium text-ink">
-                        {item.q}
-                      </summary>
-                      <p className="mt-2 text-sm text-muted">{item.a}</p>
-                    </details>
-                  ))}
-                </div>
+            {product.revisionCount ? (
+              <section className={styles.block}>
+                <h2>기본 수정 횟수</h2>
+                <p>{product.revisionCount}</p>
               </section>
-            )}
+            ) : null}
+            {faqItems.length > 0 ? (
+              <section className={styles.block}>
+                <h2>자주 묻는 질문</h2>
+                {faqItems.map((item) => (
+                  <div key={item.q}>
+                    <h3>{item.q}</h3>
+                    <p>{item.a}</p>
+                  </div>
+                ))}
+              </section>
+            ) : null}
           </div>
-
-          <div>
-            <EstimateWidget
-              productId={product.id}
-              productName={product.name}
-              saleMode={product.saleMode as SaleMode}
-              rule={rule}
+          <aside className={`${styles.panel} ${styles.blue}`}>
+            <h2>견적 안내</h2>
+            <Facts
+              rows={[
+                ["예상 비용", formatPriceLabel(product.startingPrice)],
+                ["제작 기간", product.durationLabel || "상담 후 확정"],
+                ["상담 방식", SALE_MODE_LABEL[mode]],
+              ]}
             />
-          </div>
+            <p className={styles.quiet}>작업 조건에 따른 최종 금액과 일정은 상담에서 안내합니다.</p>
+            <div className={styles.actions}>
+              <CatalogButton href={estimateHref(product.slug)}>이 서비스 견적 문의</CatalogButton>
+            </div>
+          </aside>
         </div>
-      </section>
-    </>
+        {related.length > 0 ? (
+          <section>
+            <SectionTop
+              title="같이 보는 서비스"
+              action={
+                <CatalogTextLink href={`/services/${product.category.slug}`}>
+                  목록으로 돌아가기
+                </CatalogTextLink>
+              }
+            />
+            <div className={styles.tiles}>
+              {related.map((item) => (
+                <ServiceCard
+                  key={item.id}
+                  href={`/services/${item.category.slug}/${item.slug}`}
+                  title={item.name}
+                  description={item.summary}
+                  note={formatPriceLabel(item.startingPrice)}
+                />
+              ))}
+            </div>
+          </section>
+        ) : null}
+      </CatalogContent>
+    </CatalogShell>
   );
 }

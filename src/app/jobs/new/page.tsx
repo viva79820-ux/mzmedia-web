@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { PageHero } from "@/components/PageHero";
+import { CatalogContent, CatalogHero, CatalogShell } from "@/components/catalog/Catalog";
 import { JobForm } from "@/components/JobForm";
 import { getSessionUser } from "@/lib/auth";
 
@@ -18,17 +18,15 @@ export default async function NewJobPage() {
   }
 
   return (
-    <>
-      <PageHero
-        eyebrow="New post"
+    <CatalogShell>
+      <CatalogHero
         title="공고 등록"
         description={`${user.name}님, 작업의뢰 또는 업체홍보 내용을 등록해 주세요.`}
+        crumbs={[{ href: "/jobs", label: "작업의뢰정보" }]}
       />
-      <section className="bg-white py-16 md:py-20">
-        <div className="site-shell mx-auto max-w-3xl">
-          <JobForm />
-        </div>
-      </section>
-    </>
+      <CatalogContent>
+        <JobForm />
+      </CatalogContent>
+    </CatalogShell>
   );
 }

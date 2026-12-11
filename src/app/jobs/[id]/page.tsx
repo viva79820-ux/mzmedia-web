@@ -1,7 +1,13 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { PageHero } from "@/components/PageHero";
+import {
+  CatalogButton,
+  CatalogContent,
+  CatalogHero,
+  CatalogShell,
+  Facts,
+  styles,
+} from "@/components/catalog/Catalog";
 import { POST_TYPE_LABEL } from "@/lib/job-categories";
 import { findJobById, formatJobDate, getJobById } from "@/lib/jobs";
 
@@ -35,78 +41,41 @@ export default async function JobDetailPage({ params }: Params) {
 
   if (!post) notFound();
 
+  const rows: [string, string][] = [
+    ["유형", POST_TYPE_LABEL[post.type]],
+    ["카테고리", post.category],
+    ["작성자", post.author.name],
+    ["작성일", formatJobDate(post.createdAt)],
+    ["조회", String(post.views)],
+  ];
+  if (post.location) rows.push(["지역", post.location]);
+  if (post.budget) rows.push(["예산", post.budget]);
+  if (post.contact) rows.push(["연락처", post.contact]);
+
   return (
-    <>
-      <PageHero
-        eyebrow={POST_TYPE_LABEL[post.type]}
+    <CatalogShell>
+      <CatalogHero
         title={post.title}
         description={`${post.category}${post.location ? ` · ${post.location}` : ""}`}
+        crumbs={[{ href: `/jobs?type=${post.type}`, label: "작업의뢰정보" }]}
       />
-
-      <section className="bg-white py-12 md:py-16">
-        <div className="site-shell grid gap-10 lg:grid-cols-[1.4fr_0.6fr]">
-          <article>
-            <div className="flex flex-wrap gap-3 text-sm text-muted">
-              <span>작성자 {post.author.name}</span>
-              <span>·</span>
-              <time dateTime={post.createdAt.toISOString()}>
-                {formatJobDate(post.createdAt)}
-              </time>
-              <span>·</span>
-              <span>조회 {post.views}</span>
-            </div>
-
-            <div className="mt-8 whitespace-pre-wrap text-base leading-relaxed text-ink-soft">
-              {post.content}
-            </div>
-
-            <div className="mt-10">
-              <Link
-                href={`/jobs?type=${post.type}`}
-                className="rounded-full border border-line px-5 py-3 text-sm font-semibold text-ink-soft"
-              >
-                목록으로
-              </Link>
+      <CatalogContent>
+        <div className={styles.split}>
+          <article className={styles.panel}>
+            <h2>공고 내용</h2>
+            <p className={styles.article}>{post.content}</p>
+            <div className={styles.actions}>
+              <CatalogButton href={`/jobs?type=${post.type}`} tone="outline">
+                목록으로 돌아가기
+              </CatalogButton>
             </div>
           </article>
-
-          <aside className="h-fit rounded-2xl border border-line bg-paper p-6">
-            <h2 className="font-display text-xl font-bold text-ink">공고 정보</h2>
-            <dl className="mt-5 space-y-4 text-sm">
-              <div>
-                <dt className="text-muted">유형</dt>
-                <dd className="mt-1 font-medium text-ink">
-                  {POST_TYPE_LABEL[post.type]}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted">카테고리</dt>
-                <dd className="mt-1 font-medium text-ink">{post.category}</dd>
-              </div>
-              {post.location && (
-                <div>
-                  <dt className="text-muted">지역</dt>
-                  <dd className="mt-1 font-medium text-ink">{post.location}</dd>
-                </div>
-              )}
-              {post.budget && (
-                <div>
-                  <dt className="text-muted">예산</dt>
-                  <dd className="mt-1 font-medium text-ink">{post.budget}</dd>
-                </div>
-              )}
-              {post.contact && (
-                <div>
-                  <dt className="text-muted">연락처</dt>
-                  <dd className="mt-1 break-all font-medium text-ink">
-                    {post.contact}
-                  </dd>
-                </div>
-              )}
-            </dl>
+          <aside className={styles.panel}>
+            <h2>공고 정보</h2>
+            <Facts rows={rows} />
           </aside>
         </div>
-      </section>
-    </>
+      </CatalogContent>
+    </CatalogShell>
   );
 }
