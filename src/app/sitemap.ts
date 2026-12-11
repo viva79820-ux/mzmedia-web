@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { ensureCatalogSeeded } from "@/lib/catalog-db";
 import { prisma } from "@/lib/db";
 import { site } from "@/lib/site";
+import { workCases } from "@/lib/work-cases";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes = [
@@ -10,7 +11,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/ask",
     "/about",
     "/guide",
+    "/privacy",
+    "/terms",
     "/services",
+    "/work",
     "/rental",
     "/estimate",
     "/lectures",
@@ -24,6 +28,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     changeFrequency: "weekly" as const,
     priority: route === "" ? 1 : 0.7,
   }));
+
+  for (const item of workCases) {
+    entries.push({
+      url: `${site.url}/work/${item.slug}`,
+      lastModified: new Date(),
+      changeFrequency: "monthly",
+      priority: 0.6,
+    });
+  }
 
   try {
     await ensureCatalogSeeded();
@@ -57,7 +70,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       });
     }
   } catch {
-    // DB 미연결 시 정적 라우트만 반환
+    // DB 미연결 시 서비스 카테고리·상품 주소는 빼고, 정적 공개 주소만 반환한다.
   }
 
   return entries;
