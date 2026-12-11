@@ -20,7 +20,7 @@ function localPart(email?: string) {
   return email.slice(0, email.length - "@mzmedia.co.kr".length);
 }
 
-export function StaffBoard() {
+export function StaffBoard({ canEdit }: { canEdit: boolean }) {
   const [staff, setStaff] = useState<StaffRow[]>([]);
   const [locals, setLocals] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
@@ -108,7 +108,7 @@ export function StaffBoard() {
         </p>
       </div>
 
-      <form
+      {canEdit && <form
         onSubmit={createStaff}
         className="grid gap-3 rounded-2xl border border-line bg-white p-4 md:grid-cols-3"
       >
@@ -160,10 +160,8 @@ export function StaffBoard() {
         >
           직원 등록
         </button>
-        {message && (
-          <p className="text-sm text-muted md:col-span-3">{message}</p>
-        )}
-      </form>
+      </form>}
+      {message && <p role="status" className="text-sm text-muted">{message}</p>}
 
       <div className="overflow-x-auto rounded-2xl border border-line bg-white">
         <table className="min-w-full text-left text-sm">
@@ -173,7 +171,7 @@ export function StaffBoard() {
               <th className="px-3 py-2">회사 메일</th>
               <th className="px-3 py-2">역할</th>
               <th className="px-3 py-2">상태</th>
-              <th className="px-3 py-2" />
+              {canEdit && <th className="px-3 py-2">계정 관리</th>}
             </tr>
           </thead>
           <tbody>
@@ -181,7 +179,7 @@ export function StaffBoard() {
               <tr key={row.id} className="border-b border-line/70">
                 <td className="px-3 py-2 font-medium">{row.name}</td>
                 <td className="px-3 py-2">
-                  <div className="flex flex-wrap items-center gap-2">
+                  {canEdit ? <div className="flex flex-wrap items-center gap-2">
                     <input
                       value={locals[row.id] ?? ""}
                       onChange={(e) => setLocals({ ...locals, [row.id]: e.target.value })}
@@ -192,14 +190,14 @@ export function StaffBoard() {
                     <button type="button" onClick={() => saveMail(row)} className="text-xs font-semibold text-accent">
                       저장
                     </button>
-                  </div>
-                  {row.username !== row.email ? (
+                  </div> : row.email || "—"}
+                  {row.username !== row.email && (canEdit || !row.email) ? (
                     <p className="mt-1 text-xs text-muted">주소 저장 전 로그인: {row.username}</p>
                   ) : null}
                 </td>
                 <td className="px-3 py-2">{STAFF_ROLE_LABEL[row.role]}</td>
                 <td className="px-3 py-2">{row.active ? "재직" : "비활성"}</td>
-                <td className="px-3 py-2">
+                {canEdit && <td className="px-3 py-2">
                   <button
                     type="button"
                     onClick={() => toggleActive(row)}
@@ -207,7 +205,7 @@ export function StaffBoard() {
                   >
                     {row.active ? "비활성화" : "활성화"}
                   </button>
-                </td>
+                </td>}
               </tr>
             ))}
           </tbody>

@@ -17,7 +17,7 @@ export function AppChrome({
 }) {
   const pathname = usePathname();
 
-  if (isPath(pathname, "/os") || isPath(pathname, "/office")) {
+  if (isPath(pathname, "/os") || isPath(pathname, "/office") || isPath(pathname, "/erp")) {
     return <>{children}</>;
   }
 

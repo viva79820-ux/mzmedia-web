@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { StaffRole } from "@/generated/prisma/client";
 import { parseCompanyEmail } from "@/lib/company-mail";
 import { prisma } from "@/lib/db";
-import { canManageStaff } from "@/lib/os";
+import { isManagerPlus } from "@/lib/os";
 import {
   hashStaffPassword,
   requireStaff,
@@ -47,7 +47,7 @@ function fail(error: unknown) {
 export async function GET() {
   try {
     const staff = await requireStaff();
-    if (!canManageStaff(staff)) {
+    if (!isManagerPlus(staff.role)) {
       // employees can list active staff for assignee pickers
       const list = await prisma.staff.findMany({
         where: { active: true },
@@ -84,7 +84,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    await requireStaffRole("SUPER_ADMIN", "MANAGER");
+    await requireStaffRole("SUPER_ADMIN");
     const body = (await request.json()) as Record<string, unknown>;
     const name = String(body.name ?? "").trim();
     const password = String(body.password ?? "");
@@ -127,7 +127,7 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    await requireStaffRole("SUPER_ADMIN", "MANAGER");
+    await requireStaffRole("SUPER_ADMIN");
     const body = (await request.json()) as Record<string, unknown>;
     const id = String(body.id ?? "");
     if (!id) return NextResponse.json({ ok: false }, { status: 400 });

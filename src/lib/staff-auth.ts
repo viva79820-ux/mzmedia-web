@@ -98,7 +98,10 @@ export async function getSessionStaff(): Promise<SessionStaff | null> {
   const session = await verifyStaffToken(token);
   if (!session) return null;
 
-  const staff = await prisma.staff.findUnique({ where: { id: session.id } });
+  const staff = await prisma.staff.findUnique({
+    where: { id: session.id },
+    select: { id: true, username: true, name: true, role: true, active: true },
+  });
   if (!staff || !staff.active) return null;
 
   return {

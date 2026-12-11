@@ -20,6 +20,7 @@ const navItems: {
   label: string;
   roles?: StaffRole[];
 }[] = [
+  { href: "/erp", label: "ERP", roles: ["SUPER_ADMIN", "MANAGER", "EMPLOYEE", "FREELANCER"] },
   { href: "/os/calendar", label: "생산 달력" },
   { href: "/os/day", label: "하루", roles: ["SUPER_ADMIN", "MANAGER", "EMPLOYEE", "FREELANCER"] },
   { href: "/os/inbox", label: "수신함", roles: ["SUPER_ADMIN", "MANAGER"] },

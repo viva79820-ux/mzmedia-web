@@ -3,6 +3,18 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
+function staffLoginDestination(requested: string | null) {
+  if (!requested || /[\s\\]/.test(requested)) return "/os";
+  if (/^\/(?:os|office)(?:\/[\w-]+)*\/?$/.test(requested)) return requested;
+  if (/^\/erp(?:\/(?:work|estimates(?:\/[\w-]{1,128})?))?\/?$/.test(requested)) {
+    return requested;
+  }
+  if (/^\/erp\/work\?(?:week=\d{4}-\d{2}-\d{2}(?:&task=[\w-]{1,128})?|task=[\w-]{1,128})$/.test(requested)) {
+    return requested;
+  }
+  return "/os";
+}
+
 export function OsLoginForm() {
   const router = useRouter();
   const search = useSearchParams();
@@ -26,11 +38,7 @@ export function OsLoginForm() {
         setError(data.message ?? "로그인에 실패했습니다.");
         return;
       }
-      const requested = search.get("next") ?? "/os";
-      const next = /^\/(?:os|office)(?:\/[\w-]+)*\/?$/.test(requested)
-        ? requested
-        : "/os";
-      router.replace(next);
+      router.replace(staffLoginDestination(search.get("next")));
       router.refresh();
     } catch {
       setError("네트워크 오류가 발생했습니다.");
