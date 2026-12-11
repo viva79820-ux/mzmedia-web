@@ -317,6 +317,7 @@ model Staff {
   assignedTasks    Task[]            @relation("TaskAssignee")
   reviewedTasks    Task[]            @relation("TaskReviewer")
   createdTasks     Task[]            @relation("TaskCreator")
+  taskReviewEvents TaskReviewEvent[]
   recurringTemplates RecurringTemplate[]
   recurringInstances RecurringInstance[]
   updatedLeads     Lead[]            @relation("LeadUpdatedBy")
@@ -566,10 +567,32 @@ model Task {
   memo         String       @default("")
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
+  reviewEvents TaskReviewEvent[]
 
   @@index([assigneeId, status])
   @@index([projectId])
   @@index([dueDate])
+}
+
+enum TaskReviewAction {
+  SUBMIT
+  REQUEST_CHANGES
+  APPROVE
+}
+
+// Append-only result/review history. (taskId, seq) rejects a second event built on the same state.
+model TaskReviewEvent {
+  id        String           @id @default(cuid())
+  taskId    String
+  task      Task             @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  seq       Int
+  staffId   String?
+  staff     Staff?           @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  action    TaskReviewAction
+  body      String
+  createdAt DateTime         @default(now())
+
+  @@unique([taskId, seq])
 }
 
 model RecurringTemplate {
