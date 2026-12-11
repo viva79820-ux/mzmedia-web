@@ -18,13 +18,11 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-type SearchParams = Promise<{
-  type?: string;
-  category?: string;
-  location?: string;
-  q?: string;
-  page?: string;
-}>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+function firstParam(value: string | string[] | undefined) {
+  return (Array.isArray(value) ? value[0] : value)?.trim() || undefined;
+}
 
 function buildQuery(params: {
   type: string;
@@ -44,11 +42,12 @@ function buildQuery(params: {
 
 export default async function JobsPage({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
-  const type = sp.type === "PROMOTE" ? "PROMOTE" : "REQUEST";
-  const category = sp.category?.trim() || undefined;
-  const location = sp.location?.trim() || undefined;
-  const q = sp.q?.trim() || undefined;
-  const page = Math.max(1, Number(sp.page || "1") || 1);
+  const type = firstParam(sp.type) === "PROMOTE" ? "PROMOTE" : "REQUEST";
+  const category = firstParam(sp.category);
+  const location = firstParam(sp.location);
+  const q = firstParam(sp.q);
+  const requestedPage = Number(firstParam(sp.page));
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
 
   let result: Awaited<ReturnType<typeof listJobs>> | null = null;
   let loadError = false;

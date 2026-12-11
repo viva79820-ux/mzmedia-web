@@ -23,7 +23,7 @@ type Props = { params: Promise<{ category: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { category: slug } = await params;
   const category = await loadPublishedCategory(slug);
-  if (!category || !category.published) return { title: "서비스" };
+  if (!category) return { title: "서비스" };
   return {
     title: category.name,
     description: category.description || `${category.name} 서비스 안내`,
@@ -36,7 +36,7 @@ export default async function ServiceCategoryPage({ params }: Props) {
     loadPublishedCategory(slug),
     loadPublishedRoots(),
   ]);
-  if (!category || !category.published) notFound();
+  if (!category) notFound();
 
   const group = category.parent?.slug || category.slug;
   const crumbs = [{ href: "/services", label: "서비스" }];
@@ -75,6 +75,8 @@ export default async function ServiceCategoryPage({ params }: Props) {
                 ))}
               </div>
             </>
+          ) : category.children.length === 0 ? (
+            <p className={styles.panel}>현재 공개된 상품이 없습니다.</p>
           ) : null}
         </div>
 
@@ -84,17 +86,21 @@ export default async function ServiceCategoryPage({ params }: Props) {
               title={child.name}
               action={<CatalogTextLink href={`/services/${child.slug}`}>이 분야만 보기</CatalogTextLink>}
             />
-            <div className={styles.tiles}>
-              {child.products.map((product) => (
-                <ServiceCard
-                  key={product.id}
-                  href={`/services/${child.slug}/${product.slug}`}
-                  title={product.name}
-                  description={product.summary}
-                  note={formatPriceLabel(product.startingPrice)}
-                />
-              ))}
-            </div>
+            {child.products.length > 0 ? (
+              <div className={styles.tiles}>
+                {child.products.map((product) => (
+                  <ServiceCard
+                    key={product.id}
+                    href={`/services/${child.slug}/${product.slug}`}
+                    title={product.name}
+                    description={product.summary}
+                    note={formatPriceLabel(product.startingPrice)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <p className={styles.panel}>현재 공개된 상품이 없습니다.</p>
+            )}
           </section>
         ))}
 
