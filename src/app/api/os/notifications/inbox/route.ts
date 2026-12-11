@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { visibleNoticeWhere } from "@/lib/chat-access";
 import { prisma } from "@/lib/db";
 import { sendDueAlertMail } from "@/lib/send-due-mail";
 import { requireStaff } from "@/lib/staff-auth";
@@ -10,9 +11,10 @@ export async function GET() {
     const staff = await requireStaff();
     await sendDueAlertMail().catch(() => undefined);
     const hideAmounts = staff.role !== "SUPER_ADMIN";
+    const visible = await visibleNoticeWhere(staff);
     const where = hideAmounts
-      ? { staffId: staff.id, kind: { not: "OVERDUE_PAYMENT" as const } }
-      : { staffId: staff.id };
+      ? { ...visible, staffId: staff.id, kind: { not: "OVERDUE_PAYMENT" as const } }
+      : { ...visible, staffId: staff.id };
     const [notifications, unread] = await Promise.all([
       prisma.osNotification.findMany({
         where,

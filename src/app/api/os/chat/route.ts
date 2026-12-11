@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { StaffRole } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/db";
 import { chatPreview, hasMoney } from "@/lib/chat";
+import { canUseChat, chatCustomerNames, roomSources } from "@/lib/chat-access";
 import { canAssignWork, isProductionRole } from "@/lib/calendar";
 import { requireStaff } from "@/lib/staff-auth";
 
@@ -9,10 +10,6 @@ export const runtime = "nodejs";
 
 const managerRoles = Object.values(StaffRole).filter(canAssignWork);
 const assignedRoles = Object.values(StaffRole).filter(isProductionRole);
-
-function roomSources(scope: { customerName?: string; assigneeId?: string }) {
-  return { slot: scope, inbox: { ...scope, kind: "업무" } };
-}
 
 function fail(error: unknown) {
   if (error instanceof Error && error.message === "UNAUTHORIZED") {
@@ -33,31 +30,13 @@ function seoulStamp() {
   }).format(new Date());
 }
 
-async function customerNames(staffId: string, production: boolean) {
-  const sources = roomSources(production ? { assigneeId: staffId } : {});
-  const [slots, inbox] = await Promise.all([
-    prisma.workSlot.findMany({
-      where: sources.slot,
-      select: { customerName: true },
-      distinct: ["customerName"],
-    }),
-    prisma.inboxItem.findMany({
-      where: sources.inbox,
-      select: { customerName: true },
-      distinct: ["customerName"],
-    }),
-  ]);
-  return [...new Set([...slots, ...inbox].map((row) => row.customerName))].filter(Boolean).sort((a, b) => a.localeCompare(b, "ko"));
-}
-
 export async function GET(request: Request) {
   try {
     const staff = await requireStaff();
-    if (!canAssignWork(staff.role) && !isProductionRole(staff.role)) {
+    if (!canUseChat(staff.role)) {
       return NextResponse.json({ ok: false }, { status: 403 });
     }
-    const production = isProductionRole(staff.role);
-    const names = await customerNames(staff.id, production);
+    const names = await chatCustomerNames(staff);
     const url = new URL(request.url);
     const customerName = url.searchParams.get("customer") ?? "";
     if (!customerName) {
@@ -102,10 +81,9 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const staff = await requireStaff();
-    if (!canAssignWork(staff.role) && !isProductionRole(staff.role)) {
+    if (!canUseChat(staff.role)) {
       return NextResponse.json({ ok: false }, { status: 403 });
     }
-    const production = isProductionRole(staff.role);
     const body = (await request.json()) as { customerName?: string; body?: string; inboxItemId?: string };
     const customerName = String(body.customerName ?? "").trim();
     const text = String(body.body ?? "").trim();
@@ -115,7 +93,7 @@ export async function POST(request: Request) {
     }
     if (text.length > 2000) return NextResponse.json({ ok: false, error: "메시지가 너무 깁니다." }, { status: 400 });
     if (hasMoney(text)) return NextResponse.json({ ok: false, error: "대화에는 금액을 넣지 않습니다." }, { status: 400 });
-    const names = await customerNames(staff.id, production);
+    const names = await chatCustomerNames(staff);
     if (!names.includes(customerName)) return NextResponse.json({ ok: false }, { status: 403 });
     if (inboxItemId && !canAssignWork(staff.role)) return NextResponse.json({ ok: false }, { status: 403 });
 

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { visibleNoticeWhere } from "@/lib/chat-access";
 import { refreshOsNotifications } from "@/lib/os-notifications";
 import { canSeeAmounts } from "@/lib/os";
 import { requireStaff } from "@/lib/staff-auth";
@@ -11,9 +12,10 @@ export async function GET() {
     const staff = await requireStaff();
     await refreshOsNotifications();
     const hideAmounts = !canSeeAmounts(staff);
+    const visible = await visibleNoticeWhere(staff);
     const where = hideAmounts
-      ? { staffId: staff.id, kind: { not: "OVERDUE_PAYMENT" as const } }
-      : { staffId: staff.id };
+      ? { ...visible, staffId: staff.id, kind: { not: "OVERDUE_PAYMENT" as const } }
+      : { ...visible, staffId: staff.id };
     const notifications = await prisma.osNotification.findMany({
       where,
       orderBy: { createdAt: "desc" },
@@ -40,7 +42,7 @@ export async function PATCH(request: Request) {
 
     if (body.markAllRead) {
       await prisma.osNotification.updateMany({
-        where: { staffId: staff.id, readAt: null },
+        where: { ...(await visibleNoticeWhere(staff)), staffId: staff.id, readAt: null },
         data: { readAt: new Date() },
       });
       return NextResponse.json({ ok: true });
@@ -49,7 +51,7 @@ export async function PATCH(request: Request) {
     const id = String(body.id ?? "");
     if (!id) return NextResponse.json({ ok: false }, { status: 400 });
     await prisma.osNotification.updateMany({
-      where: { id, staffId: staff.id },
+      where: { ...(await visibleNoticeWhere(staff)), id, staffId: staff.id },
       data: { readAt: new Date() },
     });
     return NextResponse.json({ ok: true });

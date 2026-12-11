@@ -1,6 +1,7 @@
 import { importPKCS8, SignJWT } from "jose";
 import { prisma } from "@/lib/db";
 import { ALERT_MAIL_TITLES, mailContent } from "@/lib/alert-mail";
+import { filterVisibleNotices } from "@/lib/chat-access";
 
 const SCOPE = "https://www.googleapis.com/auth/gmail.send";
 let cached: { token: string; expiresAt: number } | null = null;
@@ -67,11 +68,10 @@ async function sendWorkspaceMail(input: { to: string; subject: string; text: str
   return response.ok;
 }
 
-export async function sendDueAlertMail(now = new Date()) {
-  if (!mailReady()) return { sent: 0 };
-  const cutoff = new Date(now.getTime() - 10 * 60 * 1000);
-  const origin = process.env.OFFICE_ORIGIN?.trim() || "https://www.mzmedia.co.kr";
-  const rows = await prisma.osNotification.findMany({
+const BATCH = 50;
+
+function dueBatch(cutoff: Date, cursor?: string) {
+  return prisma.osNotification.findMany({
     where: {
       readAt: null,
       emailSentAt: null,
@@ -79,10 +79,24 @@ export async function sendDueAlertMail(now = new Date()) {
       title: { in: [...ALERT_MAIL_TITLES] },
       staff: { active: true, email: { endsWith: "@mzmedia.co.kr" } },
     },
-    include: { staff: { select: { email: true } } },
-    orderBy: { createdAt: "asc" },
-    take: 10,
+    include: { staff: { select: { email: true, role: true, active: true } } },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    take: BATCH,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
   });
+}
+
+export async function sendDueAlertMail(now = new Date()) {
+  if (!mailReady()) return { sent: 0 };
+  const cutoff = new Date(now.getTime() - 10 * 60 * 1000);
+  const origin = process.env.OFFICE_ORIGIN?.trim() || "https://www.mzmedia.co.kr";
+  const rows: Awaited<ReturnType<typeof dueBatch>> = [];
+  for (let cursor: string | undefined; rows.length < 10; ) {
+    const batch = await dueBatch(cutoff, cursor);
+    rows.push(...(await filterVisibleNotices(batch)).slice(0, 10 - rows.length));
+    if (batch.length < BATCH) break;
+    cursor = batch[batch.length - 1].id;
+  }
   let sent = 0;
   for (const row of rows) {
     const email = row.staff?.email ?? "";
