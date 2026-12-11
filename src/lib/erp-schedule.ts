@@ -42,6 +42,22 @@ export function erpReviewActions(actor: Actor, task: ErpReviewTask) {
   return ERP_REVIEW_ACTIONS.filter((action) => isErpReviewRole(actor, task, action) && isErpReviewState(task, action));
 }
 
+// Events are newest first. A reviewer change keeps the review step, so it never decides the state.
+export function erpReviewProgress(events: { seq: number; action: TaskReviewAction }[]) {
+  return {
+    lastSeq: events[0]?.seq ?? 0,
+    lastAction: events.find((event) => event.action !== "CHANGE_REVIEWER")?.action ?? null,
+  };
+}
+
+export function canChangeErpReviewer(actor: Actor, task: Pick<ErpReviewTask, "linked">) {
+  return task.linked && isManagerPlus(actor.role);
+}
+
+export function isErpReviewerChangeState(task: Pick<ErpReviewTask, "status">) {
+  return task.status === "TODO" || task.status === "IN_PROGRESS" || task.status === "REVIEW";
+}
+
 export function isErpRevision(task: Pick<ErpReviewTask, "status" | "lastAction">) {
   return task.status === "IN_PROGRESS" && task.lastAction === "REQUEST_CHANGES";
 }

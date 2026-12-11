@@ -1,17 +1,27 @@
 import Link from "next/link";
 import { seoulDateKey } from "@/lib/calendar";
 import type { TaskReviewAction, TaskStatus } from "@/generated/prisma/client";
-import { readErpTaskHistory, readErpWork } from "@/lib/erp-read";
-import { erpReviewActions, erpWorkPath, hasErpReviewer, isErpReviewRole, isErpRevision, parseErpDay } from "@/lib/erp-schedule";
+import { readErpReviewerCandidates, readErpTaskHistory, readErpWork } from "@/lib/erp-read";
+import {
+  canChangeErpReviewer,
+  erpReviewActions,
+  erpWorkPath,
+  hasErpReviewer,
+  isErpRevision,
+  isErpReviewerChangeState,
+  parseErpDay,
+} from "@/lib/erp-schedule";
 import { TASK_PRIORITY_LABEL, TASK_STATUS_LABEL } from "@/lib/os";
 import styles from "../erp.module.css";
 import TaskReviewForm from "./TaskReviewForm";
+import TaskReviewerForm from "./TaskReviewerForm";
 
 const weekdays = ["월", "화", "수", "목", "금", "토", "일"];
 const REVIEW_ACTION_LABEL: Record<TaskReviewAction, string> = {
   SUBMIT: "결과 제출·검수 요청",
   REQUEST_CHANGES: "수정 요청",
   APPROVE: "승인 완료",
+  CHANGE_REVIEWER: "검수자 변경",
 };
 const stamp = new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul",
@@ -58,8 +68,11 @@ export default async function ErpWorkPage({
   const selected = tasks.find((task) => task.id === taskId) ?? planned[0] ?? unplanned[0];
   const history = selected?.linked ? await readErpTaskHistory(selected.id) : [];
   const actions = selected ? erpReviewActions(staff, selected) : [];
-  const waitingReviewer = selected && isErpReviewRole(staff, selected, "submit") && !hasErpReviewer(selected) &&
-    (selected.status === "TODO" || selected.status === "IN_PROGRESS");
+  const openReview = selected?.linked && isErpReviewerChangeState(selected);
+  const changeReviewer = openReview && canChangeErpReviewer(staff, selected);
+  const reviewerBlocked = openReview && !hasErpReviewer(selected);
+  const reviewerCandidates = changeReviewer
+    ? (await readErpReviewerCandidates()).filter((candidate) => candidate.id !== selected.reviewerId) : [];
   const stats = [
     ["이번 조회 주 업무", planned.length],
     ["진행 중", planned.filter((task) => task.status === "IN_PROGRESS").length],
@@ -135,7 +148,11 @@ export default async function ErpWorkPage({
               <p className={styles.summary}>{selected.title}</p>
               <dl className={styles.facts}>
                 <div><dt>담당자</dt><dd>{selected.assignee?.name ?? "미배정"}</dd></div>
-                {selected.reviewer && <div><dt>검수자</dt><dd>{selected.reviewer.name}</dd></div>}
+                {(selected.linked || selected.reviewer) && (
+                  <div><dt>검수자</dt><dd>
+                    {selected.reviewer ? selected.reviewer.name : "미지정"}{selected.reviewer && !selected.reviewer.active && " (비활성)"}
+                  </dd></div>
+                )}
                 <div><dt>상태</dt><dd>{statusLabel(selected)}</dd></div>
                 <div><dt>시작일</dt><dd>{selected.startDate || "미정"}</dd></div>
                 <div><dt>마감일</dt><dd>{selected.dueDate || "미정"}</dd></div>
@@ -166,7 +183,15 @@ export default async function ErpWorkPage({
                   ) : <p className={styles.muted}>아직 기록이 없습니다.</p>}
                 </div>
               )}
-              {waitingReviewer && <p className={styles.muted}>활성 대표·PM 검수자가 지정되지 않아 결과를 제출할 수 없습니다.</p>}
+              {reviewerBlocked && (
+                <p className={styles.warning} role="alert">
+                  검수자가 활성 대표·PM이 아니어서 결과 제출과 검수가 멈춰 있습니다.{" "}
+                  {changeReviewer ? "아래에서 활성 대표·PM으로 검수자를 변경해 주세요." : "대표·PM에게 검수자 변경을 요청해 주세요."}
+                </p>
+              )}
+              {changeReviewer && (
+                <TaskReviewerForm key={`reviewer-${selected.id}`} taskId={selected.id} lastSeq={selected.lastSeq} candidates={reviewerCandidates} />
+              )}
               {selected.linked && <TaskReviewForm key={selected.id} taskId={selected.id} lastSeq={selected.lastSeq} actions={actions} />}
             </>
           ) : <p className={styles.muted}>표시할 업무가 없습니다.</p>}

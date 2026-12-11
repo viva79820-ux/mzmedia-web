@@ -1,0 +1,1 @@
+ALTER TYPE "TaskReviewAction" ADD VALUE 'CHANGE_REVIEWER';
