@@ -100,13 +100,13 @@ function parked(
 }
 
 const PAGES: PageDef[] = [
-  { key: "erp-calendar", label: "달력", path: "/erp/calendar", api: ["/api/erp/calendar"], kind: "new", ready: false, menu: "erp", order: 10, defaults: ALL },
+  { key: "erp-calendar", label: "근태 달력", path: "/erp/calendar", api: ["/api/erp/calendar"], kind: "new", ready: true, menu: "erp", order: 10, defaults: ALL },
   { key: "erp-dashboard", label: "대시보드", path: "/erp/dashboard", api: ["/api/erp/dashboard"], kind: "new", ready: false, menu: "erp", order: 20, defaults: ALL },
   { key: "erp-work", label: "업무일정표", path: "/erp/work", api: ["/api/erp/tasks"], kind: "new", ready: true, menu: "erp", order: 30, defaults: ALL },
   { key: "erp-approvals", label: "결재", path: "/erp/approvals", api: ["/api/erp/approvals"], kind: "new", ready: false, menu: "erp", order: 40, defaults: ALL },
   { key: "erp-approval-list", label: "결재 리스트", path: "/erp/approvals/list", api: ["/api/erp/approvals/list"], kind: "new", ready: false, menu: "erp", order: 50, defaults: ALL },
   { key: "erp-leave", label: "연차/휴가 기록", path: "/erp/leave", api: ["/api/erp/leave"], kind: "new", ready: false, menu: "erp", order: 60, defaults: ALL },
-  { key: "erp-staff", label: "사원 목록", path: "/erp/staff", api: ["/api/erp/staff"], kind: "new", ready: false, menu: "erp", order: 70, defaults: OWNER_ONLY },
+  { key: "erp-staff", label: "사원 목록", path: "/erp/staff", api: ["/api/erp/staff"], kind: "new", ready: true, menu: "erp", order: 70, defaults: OWNER_ONLY },
   { key: "erp-payroll", label: "월급 리스트", path: "/erp/payroll", api: ["/api/erp/payroll"], kind: "new", ready: false, menu: "erp", order: 80, defaults: OWNER_ONLY },
   { key: "erp-assistant", label: "검색 도우미", path: "/erp/assistant", api: ["/api/erp/assistant"], kind: "new", ready: false, menu: "erp", order: 90, defaults: ALL },
   { key: "erp-access", label: "페이지 권한 설정", path: "/erp/access", api: ["/api/erp/access"], kind: "new", ready: true, menu: "erp", order: 100, defaults: OWNER_ONLY, lockOwner: true, lockOthersOff: true },
@@ -185,6 +185,12 @@ function checkRegistry() {
   if (!work || !work.defaults.OWNER || !work.defaults.MANAGER || !work.defaults.STAFF) {
     throw new Error("work schedule default must be visible to every group");
   }
+  const calendar = PAGES.find((page) => page.key === "erp-calendar");
+  const firstReady = PAGES.filter((page) => page.ready && page.menu === "erp").sort((a, b) => a.order - b.order)[0];
+  if (!calendar?.ready || !calendar.defaults.OWNER || !calendar.defaults.MANAGER || !calendar.defaults.STAFF) {
+    throw new Error("attendance calendar must be ready for every group");
+  }
+  if (firstReady?.key !== "erp-calendar") throw new Error("the first ready ERP screen must be the attendance calendar");
 }
 
 checkRegistry();
