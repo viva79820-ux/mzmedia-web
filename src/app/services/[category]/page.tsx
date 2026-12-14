@@ -13,10 +13,17 @@ import {
   styles,
 } from "@/components/catalog/Catalog";
 import { formatPriceLabel } from "@/lib/catalog";
-import { estimateHref, loadPublishedCategory, loadPublishedRoots } from "@/lib/public-catalog";
+import { ensureCatalogSeeded } from "@/lib/catalog-db";
+import { estimateHref, loadPublishedCatalogEntries, loadPublishedCategory, loadPublishedRoots } from "@/lib/public-catalog";
 import { featuredWorkCases } from "@/lib/work-cases";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
+
+export async function generateStaticParams() {
+  await ensureCatalogSeeded();
+  const { categories } = await loadPublishedCatalogEntries();
+  return categories.map((category) => ({ category: category.slug }));
+}
 
 type Props = { params: Promise<{ category: string }> };
 

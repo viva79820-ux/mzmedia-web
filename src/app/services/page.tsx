@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     "온라인 마케팅, 영상 촬영·편집, 웹·앱·AI 개발, 디자인·인쇄, 유튜브 중계, 장비 렌탈을 한곳에서 확인하세요.",
 };
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 export default async function ServicesHubPage() {
   const categories = await loadPublishedRoots();
