@@ -63,6 +63,11 @@ export function ChatBoard({ team, customerRooms }: { team: boolean; customerRoom
   }
 
   useEffect(() => {
+    if (!team || customer || search.get("room")) return;
+    router.replace("/os/chat?room=team");
+  }, [team, customer, search, router]);
+
+  useEffect(() => {
     if (!customerRooms) return;
     let cancel = false;
     async function load() {
@@ -136,7 +141,7 @@ export function ChatBoard({ team, customerRooms }: { team: boolean; customerRoom
         </p>
       </div>
       {error ? <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {team ? (
           <button
             type="button"

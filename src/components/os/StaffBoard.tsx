@@ -20,6 +20,11 @@ function localPart(email?: string) {
   return email.slice(0, email.length - "@mzmedia.co.kr".length);
 }
 
+function mailLocal(value: string) {
+  const at = value.indexOf("@");
+  return (at === -1 ? value : value.slice(0, at)).trim();
+}
+
 export function StaffBoard({ canEdit }: { canEdit: boolean }) {
   const [staff, setStaff] = useState<StaffRow[]>([]);
   const [locals, setLocals] = useState<Record<string, string>>({});
@@ -122,16 +127,20 @@ export function StaffBoard({ canEdit }: { canEdit: boolean }) {
         <label className="flex items-center rounded-xl border border-line bg-paper px-3 py-2 text-sm">
           <input
             required
+            name="companyLocal"
+            autoComplete="off"
             placeholder="name"
             value={form.companyLocal}
-            onChange={(e) => setForm({ ...form, companyLocal: e.target.value })}
+            onChange={(e) => setForm({ ...form, companyLocal: mailLocal(e.target.value) })}
             className="w-full bg-transparent outline-none"
           />
           <span className="shrink-0 text-muted">@mzmedia.co.kr</span>
         </label>
         <input
           required
+          name="initialPassword"
           type="password"
+          autoComplete="new-password"
           placeholder="초기 비밀번호"
           value={form.password}
           onChange={(e) => setForm({ ...form, password: e.target.value })}
@@ -181,8 +190,10 @@ export function StaffBoard({ canEdit }: { canEdit: boolean }) {
                 <td className="px-3 py-2">
                   {canEdit ? <div className="flex flex-wrap items-center gap-2">
                     <input
+                      name={`staffMail-${row.id}`}
+                      autoComplete="off"
                       value={locals[row.id] ?? ""}
-                      onChange={(e) => setLocals({ ...locals, [row.id]: e.target.value })}
+                      onChange={(e) => setLocals({ ...locals, [row.id]: mailLocal(e.target.value) })}
                       placeholder="주소 앞부분"
                       className="w-36 rounded-lg border border-line px-2 py-1"
                     />
