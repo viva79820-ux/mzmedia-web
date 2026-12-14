@@ -159,10 +159,10 @@ const PAGES: PageDef[] = [
   parked(2120, "office-week", "위크", "/office/week", { api: ["/api/office/week"] }),
   parked(2130, "office-work", "워크", "/office/work", { api: ["/api/office/work"] }),
   parked(2140, "office-agent", "에이전트", "/office/agent", { api: ["/api/office/agents", "/api/office/jobs"] }),
-  parked(2200, "admin-orders", "오더 관리", "/admin/orders", { defaults: ALL, api: ["/api/admin/orders"] }),
-  parked(2210, "admin-products", "상품 관리", "/admin/products", { defaults: ALL, api: ["/api/admin/products"] }),
-  parked(2220, "admin-inquiries", "견적 문의", "/admin/inquiries", { defaults: ALL, api: ["/api/admin/inquiries"] }),
-  parked(2230, "admin-wages", "급여명세서", "/admin/wages", { defaults: ALL, api: ["/api/admin/wages", "/api/admin/workers"] }),
+  parked(2200, "admin-orders", "오더 관리", "/admin/orders", { api: ["/api/admin/orders"] }),
+  parked(2210, "admin-products", "상품 관리", "/admin/products", { api: ["/api/admin/products"] }),
+  parked(2220, "admin-inquiries", "견적 문의", "/admin/inquiries", { api: ["/api/admin/inquiries"] }),
+  parked(2230, "admin-wages", "급여명세서", "/admin/wages", { api: ["/api/admin/wages", "/api/admin/workers"] }),
 ];
 
 function checkRegistry() {
