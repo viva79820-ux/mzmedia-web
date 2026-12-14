@@ -3,18 +3,6 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
-function staffLoginDestination(requested: string | null) {
-  if (!requested || /[\s\\]/.test(requested)) return "/os";
-  if (/^\/(?:os|office)(?:\/[\w-]+)*\/?$/.test(requested)) return requested;
-  if (/^\/erp(?:\/(?:work|estimates(?:\/[\w-]{1,128})?))?\/?$/.test(requested)) {
-    return requested;
-  }
-  if (/^\/erp\/work\?(?:week=\d{4}-\d{2}-\d{2}(?:&task=[\w-]{1,128})?|task=[\w-]{1,128})$/.test(requested)) {
-    return requested;
-  }
-  return "/os";
-}
-
 export function OsLoginForm() {
   const router = useRouter();
   const search = useSearchParams();
@@ -31,14 +19,14 @@ export function OsLoginForm() {
       const res = await fetch("/api/os/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ username, password, next: search.get("next") }),
       });
-      const data = (await res.json()) as { ok?: boolean; message?: string };
+      const data = (await res.json()) as { ok?: boolean; message?: string; next?: string };
       if (!res.ok || !data.ok) {
         setError(data.message ?? "로그인에 실패했습니다.");
         return;
       }
-      router.replace(staffLoginDestination(search.get("next")));
+      router.replace(data.next || "/erp/work");
       router.refresh();
     } catch {
       setError("네트워크 오류가 발생했습니다.");

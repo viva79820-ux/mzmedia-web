@@ -63,8 +63,9 @@ function linkClass(active: boolean, command: boolean) {
 
 export function OsShell({
   staff,
+  closedPaths = [],
   children,
-}: Props & { children: React.ReactNode }) {
+}: Props & { closedPaths?: string[]; children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -112,7 +113,7 @@ export function OsShell({
   }, [teamChat]);
 
   const visible = navItems.filter(
-    (item) => !item.roles || item.roles.includes(staff.role),
+    (item) => (!item.roles || item.roles.includes(staff.role)) && !closedPaths.includes(item.href),
   );
 
   useEffect(() => {

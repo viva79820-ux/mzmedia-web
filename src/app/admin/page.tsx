@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { PageHero } from "@/components/PageHero";
 import { LoginForm } from "@/components/LoginForm";
+import { loginDestination } from "@/lib/erp-access";
 import { getSessionStaff } from "@/lib/staff-auth";
 
 export const metadata: Metadata = {
@@ -11,7 +12,8 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminPage() {
-  if (await getSessionStaff()) redirect("/os");
+  const staff = await getSessionStaff();
+  if (staff) redirect(await loginDestination(staff.role, null));
 
   return (
     <>

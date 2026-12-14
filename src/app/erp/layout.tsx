@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import Image from "next/image";
-import Link from "next/link";
-import { ErpNav } from "./ErpNav";
-import { canReadEstimates, getErpStaff } from "@/lib/erp-read";
+import { headers } from "next/headers";
+import { ErpShell } from "./ErpShell";
+import { shellFor } from "@/lib/erp-access";
+import { getErpStaff } from "@/lib/erp-read";
 import { STAFF_ROLE_LABEL } from "@/lib/os";
-import styles from "./erp.module.css";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "엠지미디어 ERP",
@@ -13,27 +14,18 @@ export const metadata: Metadata = {
 
 export default async function ErpLayout({ children }: { children: React.ReactNode }) {
   const staff = await getErpStaff();
-  // Pages enforce access independently and know the exact return destination.
   if (!staff) return children;
+  const pathname = (await headers()).get("x-pathname") ?? "";
+  const shell = await shellFor(staff.role, pathname);
 
   return (
-    <div className={styles.frame}>
-      <header className={styles.top}>
-        <Link href="/erp" className={styles.brand}>
-          <Image src="/brand/mz-mark.webp" alt="" width={42} height={18} />
-          <span>엠지미디어</span><strong>ERP</strong>
-        </Link>
-        <div className={styles.identity}>
-          <strong>{staff.name}</strong><span>{STAFF_ROLE_LABEL[staff.role]}</span>
-          <Link className={styles.textLink} href={staff.role === "ACCOUNTING" ? "/os/money" : "/os"}>
-            직원 메뉴
-          </Link>
-        </div>
-      </header>
-      <div className={staff.role === "ACCOUNTING" ? undefined : styles.shell}>
-        {staff.role !== "ACCOUNTING" && <ErpNav showEstimates={canReadEstimates(staff.role)} />}
-        <main className={styles.workspace}>{children}</main>
-      </div>
-    </div>
+    <ErpShell
+      staff={{ name: staff.name, roleLabel: STAFF_ROLE_LABEL[staff.role] }}
+      title={shell.title}
+      erp={shell.erp}
+      legacy={shell.legacy}
+    >
+      {children}
+    </ErpShell>
   );
 }

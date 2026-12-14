@@ -8,7 +8,8 @@ import { safeNext } from "@/lib/safe-next";
 export function LoginForm({ staff = false }: { staff?: boolean }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = staff ? "/os" : safeNext(searchParams.get("next"), "/mypage");
+  const requested = searchParams.get("next");
+  const next = staff ? "/os" : safeNext(requested, "/mypage");
   const forInquiry = next.startsWith("/inquiries");
   const forJobs = next.startsWith("/jobs");
   const [error, setError] = useState("");
@@ -27,14 +28,15 @@ export function LoginForm({ staff = false }: { staff?: boolean }) {
         body: JSON.stringify({
           username: form.get("username"),
           password: form.get("password"),
+          ...(staff ? { next: requested } : {}),
         }),
       });
-      const data = (await res.json()) as { ok?: boolean; message?: string };
+      const data = (await res.json()) as { ok?: boolean; message?: string; next?: string };
       if (!res.ok || !data.ok) {
         setError(data.message ?? "로그인에 실패했습니다.");
         return;
       }
-      router.push(next);
+      router.push(staff ? data.next || "/erp/work" : next);
       router.refresh();
     } catch {
       setError("네트워크 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");

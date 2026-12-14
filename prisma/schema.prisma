@@ -958,3 +958,13 @@ model OsNotification {
   @@index([staffId, createdAt])
   @@index([kind, createdAt])
 }
+
+// 행이 없으면 코드의 페이지 기본값을 쓴다. 역할 저장값은 바꾸지 않는다.
+model ErpPageAccess {
+  pageKey   String
+  group     String
+  visible   Boolean
+  updatedAt DateTime @updatedAt
+
+  @@id([pageKey, group])
+}

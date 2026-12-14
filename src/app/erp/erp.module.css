@@ -184,3 +184,90 @@
   .workspace { padding-top: 20px; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.app { min-height: calc(100dvh - 62px); }
+.nav, .drawerPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 240px;
+  padding: 18px 12px 24px;
+  border-right: 1px solid var(--erp-line);
+  background: #fcfcfd;
+  overflow-y: auto;
+}
+.nav { display: none; }
+.menuButton {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--erp-line);
+  border-radius: 6px;
+  background: #fff;
+  color: #202d3a;
+  font-weight: 650;
+}
+.screenTitle {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: #202d3a;
+  font-size: 14px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.navLabel {
+  margin: 0;
+  padding: 0 12px;
+  color: var(--erp-muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+.nav nav, .drawerPanel nav, .group nav { display: grid; gap: 2px; }
+.nav a, .drawerPanel a, .group a {
+  display: block;
+  padding: 8px 12px;
+  border-radius: 7px;
+  color: var(--erp-muted);
+  font-weight: 610;
+}
+.nav a:hover, .drawerPanel a:hover, .group a:hover,
+.nav a[aria-current], .drawerPanel a[aria-current], .group a[aria-current] {
+  background: var(--erp-soft);
+  color: var(--erp-blue);
+}
+.legacy { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid var(--erp-line); }
+.group { display: grid; gap: 2px; }
+.group summary {
+  padding: 6px 12px;
+  color: #202d3a;
+  font-size: 12px;
+  font-weight: 680;
+  cursor: pointer;
+}
+.identity button { padding: 0; border: 0; background: none; cursor: pointer; font: inherit; }
+.drawer { position: fixed; inset: 0; z-index: 40; }
+.backdrop { position: absolute; inset: 0; border: 0; background: rgb(0 0 0 / 40%); }
+.drawerPanel { position: absolute; inset: 0 auto 0 0; background: #fff; }
+.toggleOn, .toggleOff {
+  min-width: 52px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid #d7dfe8;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 650;
+}
+.toggleOn { border-color: var(--erp-blue); background: var(--erp-soft); color: var(--erp-blue); }
+.toggleOff { color: var(--erp-muted); }
+.toggleOn:disabled, .toggleOff:disabled { cursor: not-allowed; opacity: .55; }
+.badge { margin-left: 6px; }
+
+@media (min-width: 1024px) {
+  .app { display: grid; grid-template-columns: 240px minmax(0, 1fr); }
+  .nav { display: flex; }
+  .menuButton, .drawer { display: none; }
+}
