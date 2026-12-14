@@ -39,7 +39,9 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 - Vercel 운영 프로젝트는 `viva79820-3563s-projects/mzmedia-web`이다. 운영 도메인은 `www.mzmedia.co.kr`이고 Git 배포 기준 브랜치는 `main`이다.
 - Cursor CLI의 `/mcps` 화면에서 Vercel은 Hosted 커넥터, `supabase`는 Local MCP로 확인한다. 두 연결은 작업 세션에서 각각 `[ready]`로 표시됐다. 운영 프로젝트를 조회할 때는 Vercel MCP에서 위의 팀과 프로젝트 이름으로 범위를 지정한다.
-- 홈페이지는 서버 환경변수 `DATABASE_URL`로 기존 PostgreSQL에 연결하며, 운영 인수인계와 저장소 설정 가이드는 Neon을 기준으로 한다. 견적·상품·회원 등 기존 데이터 경로와 Prisma를 재사용한다.
+- 운영 DB는 Prisma Postgres(도쿄)다. 앱은 서버 환경변수 `DATABASE_URL`로 연결한다. 연결값은 Vercel production 전용 Sensitive 변수라 저장소·문서에 두지 않으며 읽을 수 없다. Vercel 함수 리전은 `hnd1`이다. 견적·상품·회원 등 기존 데이터 경로와 Prisma를 재사용한다.
+- 운영 DB에는 `_prisma_migrations`가 없다. 운영에는 `db push`, `migrate deploy`, `migrate reset`을 쓰지 않는다. 운영 SQL은 `prisma/migrations`의 파일을 Prisma MCP의 스키마 변경 도구로, 승인을 받은 뒤 한 트랜잭션에 적용한다.
+- Neon은 현재 사용하지 않는다. 로컬·검수용 빈 DB는 `docs/neon-vercel-setup.md` 6절을 따른다.
 - Supabase를 이 홈페이지의 데이터베이스로 채택하거나 데이터를 이전하는 작업은 별도 범위로 다룬다.
 - 상품 조회, 로그인, 견적·1:1 문의 접수와 사내 수신 검수는 DB가 연결된 개발·미리보기 환경의 테스트 자료로 한다. 로컬 빌드 결과와 실제 데이터 흐름 검수 결과를 구분해 기록한다.
 

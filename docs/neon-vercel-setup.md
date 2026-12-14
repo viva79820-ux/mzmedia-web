@@ -1,19 +1,10 @@
-# Neon Postgres + Vercel 배포 체크리스트
+# 데이터베이스와 Vercel
 
-작업의뢰정보 게시판은 **Neon 무료 Postgres**와 Vercel 환경 변수로 연결합니다.
+Neon은 **현재 사용하지 않는다.** 아래 1~5절은 운영 기준이다. 로컬·검수용 빈 DB는 6절을 그대로 따른다.
 
-## 1. Neon 프로젝트 생성
+## 1. 운영 데이터베이스
 
-1. [Neon Console](https://console.neon.tech)에서 계정 생성·로그인
-2. **New Project**로 프로젝트 생성 (리전은 가까운 곳 권장)
-3. Dashboard → **Connection details**
-4. **Pooled connection** URI 복사 (Vercel 서버리스에 권장)
-
-형식 예:
-
-```text
-postgresql://USER:PASSWORD@ep-xxxx-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require
-```
+운영 DB는 Prisma Postgres(도쿄)다. 연결값은 Vercel production 전용 Sensitive 변수다. 값을 저장소, 문서, 채팅에 복사하지 않으며, 이 환경에서는 읽을 수 없다. Vercel 함수 리전은 `hnd1`이다.
 
 ## 2. 로컬 `.env` 설정
 
@@ -23,11 +14,9 @@ postgresql://USER:PASSWORD@ep-xxxx-pooler.ap-southeast-1.aws.neon.tech/neondb?ss
 cp .env.example .env
 ```
 
-필수 값:
-
 | 변수 | 설명 |
 |------|------|
-| `DATABASE_URL` | Neon pooled connection string |
+| `DATABASE_URL` | 로컬·검수용 연결 문자열. 운영 값은 넣지 않는다. |
 | `AUTH_SECRET` | JWT 쿠키 서명용 비밀키 (16자 이상) |
 
 `AUTH_SECRET` 생성 예:
@@ -36,47 +25,32 @@ cp .env.example .env
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-로컬 `.env`가 아직 `localhost`를 가리키면 Neon URI로 교체하세요.
+빈 DB를 만들 때는 6절처럼 연결 주소를 현재 세션에만 둔다.
 
 ## 3. 스키마 반영
 
-`DATABASE_URL`이 Neon을 가리키는 상태에서:
+운영 DB에는 `_prisma_migrations`가 없다. 운영에는 다음을 쓰지 않는다.
 
-```bash
-npm run db:push
-```
+- `db push` (`npm run db:push`)
+- `migrate deploy` (`npm run db:migrate`)
+- `migrate reset`
 
-마이그레이션 폴더를 쓰는 경우:
+운영에 적용할 SQL은 `prisma/migrations`의 파일이다. Prisma MCP의 스키마 변경 도구로, 승인을 받은 뒤 한 트랜잭션에 적용한다.
 
-```bash
-npm run db:migrate
-```
-
-> 위 두 명령은 **비어 있는 새 DB**에만 쓴다. 이미 운영 중인 DB에는 실행하지 않는다.
-> `db push`는 스키마에 없는 런타임 테이블(`HomeAsk`, `HomeInquiry`)을 지우려 하고, `db:migrate`는 빈 DB에서도 아래 6절의 이유로 멈춘다.
-> 운영 DB의 마이그레이션 이력 정리는 이력을 읽기 전용으로 확인한 뒤 별도로 결정한다.
+`db push`는 스키마에 없는 런타임 테이블(`HomeAsk`, `HomeInquiry`)을 지우려 한다. `db:migrate`는 빈 DB에서도 6절의 이유로 멈춘다. 빈 DB 초기화는 6절만 사용한다.
 
 ## 4. Vercel Environment Variables
 
-Vercel Project → **Settings → Environment Variables**에 추가합니다.
+운영 `DATABASE_URL`은 production 전용 Sensitive 변수로 이미 있다. 값을 조회하거나 문서에 적지 않는다. 함수 리전은 `hnd1`이다.
 
-- `DATABASE_URL` = Neon pooled URI
-- `AUTH_SECRET` = 로컬과 동일하거나 배포 전용 비밀키
-
-Environment는 **Production / Preview / Development** 중 필요한 범위를 선택합니다.
+`AUTH_SECRET`은 배포 전용 비밀키로 둔다. 운영 연결 문자열을 Preview·Development에 복사하지 않는다.
 
 ## 5. 배포 반영
 
 1. 변경사항을 Git에 푸시
 2. Vercel이 자동 재배포
 3. `postinstall` / `build`에서 `prisma generate`가 실행됨
-4. **최초 배포 전**에 3번 단계로 Neon에 스키마가 반영되어 있어야 함
-
-배포 후 확인:
-
-- `/jobs` 목록·검색
-- `/auth/signup` → `/auth/login`
-- 로그인 후 `/jobs/new` 공고 등록
+4. 스키마 변경이 있으면 앱 배포 전에 3절의 운영 SQL 절차를 마친다. 배포 명령으로 DB를 맞추지 않는다.
 
 ## 6. 로컬·검수용 빈 DB 초기화
 
@@ -132,4 +106,4 @@ Remove-Item -Recurse -Force $qa
 ## 참고
 
 - 템플릿: 루트 [`.env.example`](../.env.example)
-- README 요약: [README.md](../README.md)의 “Neon + Vercel 연결” 절
+- README 요약: [README.md](../README.md)의 “데이터베이스” 절
