@@ -18,13 +18,24 @@ import {
   parseStringList,
   type SaleMode,
 } from "@/lib/catalog";
+import { ensureCatalogSeeded } from "@/lib/catalog-db";
 import {
   estimateHref,
+  loadPublishedCatalogEntries,
   loadPublishedProduct,
   loadRelatedProducts,
 } from "@/lib/public-catalog";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
+
+export async function generateStaticParams() {
+  await ensureCatalogSeeded();
+  const { products } = await loadPublishedCatalogEntries();
+  return products.map((product) => ({
+    category: product.category.slug,
+    slug: product.slug,
+  }));
+}
 
 type Props = { params: Promise<{ category: string; slug: string }> };
 

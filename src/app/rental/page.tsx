@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   description: "노트북, 모니터, 행사 음향, 방송 장비를 일정 확인 후 대여합니다.",
 };
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 const equipment = [
   ["노트북", "행사·교육·업무에 필요한 노트북"],

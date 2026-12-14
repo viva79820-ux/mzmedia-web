@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { Pool } from "pg";
+import { getPool as sharedPool } from "@/lib/db";
 
 export type DeskInquiry = {
   id: string;
@@ -19,7 +19,6 @@ export type DeskInquiry = {
 
 const filePath = path.join(process.cwd(), "data", "home-desk.json");
 
-let pool: Pool | null = null;
 let ready: Promise<void> | null = null;
 
 function useDatabase() {
@@ -27,10 +26,8 @@ function useDatabase() {
 }
 
 function getPool() {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) return null;
-  pool ??= new Pool({ connectionString, max: 1, connectionTimeoutMillis: 15_000 });
-  return pool;
+  if (!process.env.DATABASE_URL) return null;
+  return sharedPool();
 }
 
 function ensureTable() {

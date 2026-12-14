@@ -56,7 +56,22 @@ async function syncPublishedCatalog() {
   }
 }
 
-export async function ensureCatalogSeeded() {
+const globalForCatalog = globalThis as typeof globalThis & {
+  catalogSeed?: Promise<{ seeded: boolean }>;
+};
+
+// One sync per server instance. Later requests in that instance reuse the same result.
+export function ensureCatalogSeeded() {
+  if (!globalForCatalog.catalogSeed) {
+    globalForCatalog.catalogSeed = seedCatalog().catch((error) => {
+      globalForCatalog.catalogSeed = undefined;
+      throw error;
+    });
+  }
+  return globalForCatalog.catalogSeed;
+}
+
+async function seedCatalog() {
   const count = await prisma.serviceCategory.count();
   if (count > 0) {
     await syncPublishedCatalog();

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { CustomerFrame } from "@/components/customer/CustomerFrame";
-import { QuickEstimateClient } from "@/components/QuickEstimateClient";
 import { parseEstimateRule, type SaleMode } from "@/lib/catalog";
 import { ensureCatalogSeeded } from "@/lib/catalog-db";
-import { resolveEstimateTarget, standaloneEstimateCategories } from "@/lib/estimate-target";
+import { EstimateQuery } from "@/app/estimate/EstimateQuery";
+import { standaloneEstimateCategories } from "@/lib/estimate-target";
 import { loadPublishedCatalogEntries } from "@/lib/public-catalog";
 
 export const metadata: Metadata = {
@@ -11,16 +11,9 @@ export const metadata: Metadata = {
   description: "어떤 작업이 필요한지 알려주시면 상담을 준비하겠습니다.",
 };
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
-export default async function EstimatePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ service?: string | string[]; category?: string | string[] }>;
-}) {
-  const query = await searchParams;
-  const service = Array.isArray(query.service) ? query.service[0] : query.service;
-  const category = Array.isArray(query.category) ? query.category[0] ?? "" : query.category;
+export default async function EstimatePage() {
   await ensureCatalogSeeded();
   const { products, categories } = await loadPublishedCatalogEntries();
   const options = products.map((product) => ({
@@ -39,7 +32,6 @@ export default async function EstimatePage({
   for (const item of standaloneEstimateCategories) {
     if (!categoryOptions.some((category) => category.slug === item.slug)) categoryOptions.push(item);
   }
-  const target = resolveEstimateTarget(service ?? "", options, categoryOptions, category);
 
   return (
     <CustomerFrame
@@ -47,12 +39,7 @@ export default async function EstimatePage({
       description="어떤 작업이 필요한지 알려주시면 상담을 준비하겠습니다."
       action={{ href: "/guide", label: "이용 방법" }}
     >
-      <QuickEstimateClient
-        products={options}
-        categories={categoryOptions}
-        initialProductId={target.kind === "product" ? target.productId : ""}
-        initialCategorySlug={target.kind === "category" ? target.categorySlug : ""}
-      />
+      <EstimateQuery products={options} categories={categoryOptions} />
     </CustomerFrame>
   );
 }
