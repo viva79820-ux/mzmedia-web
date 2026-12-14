@@ -13,6 +13,11 @@ export function isManagerPlus(role: StaffRole) {
   return role === "SUPER_ADMIN" || role === "MANAGER";
 }
 
+/** Active 대표·PM·직원·회계. 외주와 비활성은 호출 전에 걸러진다. */
+export function canUseTeamChat(role: StaffRole) {
+  return role === "SUPER_ADMIN" || role === "MANAGER" || role === "EMPLOYEE" || role === "ACCOUNTING";
+}
+
 export function homePath(role: string) {
   if (role === "MANAGER") return "/os/inbox";
   if (role === "ACCOUNTING") return "/os/money";

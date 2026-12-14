@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Bell } from "@/components/os/Bell";
-import { STAFF_ROLE_LABEL } from "@/lib/os";
+import { STAFF_ROLE_LABEL, canUseTeamChat } from "@/lib/os";
 import type { StaffRole } from "@/generated/prisma/client";
 
 type Props = {
@@ -33,7 +33,7 @@ const navItems: {
   { group: "업무", href: "/os/tasks", label: "내 업무" },
   { group: "업무", href: "/os/recurring", label: "반복업무", roles: ["SUPER_ADMIN", "MANAGER", "EMPLOYEE"] },
   { group: "업무", href: "/os/drafts", label: "문서 초안", roles: ["SUPER_ADMIN", "MANAGER"] },
-  { group: "업무", href: "/os/chat", label: "대화", roles: ["SUPER_ADMIN", "MANAGER", "EMPLOYEE", "FREELANCER"] },
+  { group: "업무", href: "/os/chat", label: "대화", roles: ["SUPER_ADMIN", "MANAGER", "EMPLOYEE", "FREELANCER", "ACCOUNTING"] },
   { group: "업무", href: "/os/notifications", label: "알림" },
   { group: "업무", href: "/os/ask", label: "AI 질문", roles: ["SUPER_ADMIN", "MANAGER", "EMPLOYEE", "FREELANCER"] },
   { group: "영업", href: "/os/dashboard", label: "대시보드", roles: ["SUPER_ADMIN", "MANAGER", "ACCOUNTING"] },
@@ -68,6 +68,48 @@ export function OsShell({
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [teamUnread, setTeamUnread] = useState(0);
+  const teamChat = canUseTeamChat(staff.role);
+
+  useEffect(() => {
+    if (!teamChat) return;
+    let seen = -1;
+    let alive = true;
+
+    async function poll() {
+      const response = await fetch("/api/os/team-chat?unread=1");
+      if (!response.ok || !alive) return;
+      const data = (await response.json()) as { unread?: number };
+      const unread = data.unread ?? 0;
+      setTeamUnread(unread);
+      if (
+        seen >= 0 &&
+        unread > seen &&
+        document.hidden &&
+        typeof Notification !== "undefined" &&
+        Notification.permission === "granted"
+      ) {
+        new Notification("전체 직원방", { body: "새 메시지가 있습니다.", tag: "team-chat" });
+      }
+      seen = unread;
+    }
+
+    function onRead() {
+      seen = 0;
+      setTeamUnread(0);
+    }
+
+    poll().catch(() => undefined);
+    const timer = window.setInterval(() => {
+      poll().catch(() => undefined);
+    }, 15000);
+    window.addEventListener("team-chat-read", onRead);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+      window.removeEventListener("team-chat-read", onRead);
+    };
+  }, [teamChat]);
 
   const visible = navItems.filter(
     (item) => !item.roles || item.roles.includes(staff.role),
@@ -114,9 +156,14 @@ export function OsShell({
                         key={`${item.label}:${item.href}`}
                         href={item.href}
                         onClick={onPick}
-                        className={`block rounded-lg px-3 py-2 text-sm ${linkClass(active, item.href === "/os")}`}
+                        className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm ${linkClass(active, item.href === "/os")}`}
                       >
-                        {item.label}
+                        <span>{item.label}</span>
+                        {item.href === "/os/chat" && teamUnread > 0 ? (
+                          <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold text-white">
+                            {teamUnread > 99 ? "99+" : teamUnread}
+                          </span>
+                        ) : null}
                       </Link>
                     );
                   })}

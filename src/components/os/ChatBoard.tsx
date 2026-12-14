@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { TeamRoom } from "@/components/os/TeamRoom";
 import { driveLinks } from "@/lib/chat";
 
 type Message = {
@@ -30,10 +31,11 @@ function MessageBody({ text }: { text: string }) {
   );
 }
 
-export function ChatBoard() {
+export function ChatBoard({ team, customerRooms }: { team: boolean; customerRooms: boolean }) {
   const router = useRouter();
   const search = useSearchParams();
   const customer = search.get("customer") ?? "";
+  const teamRoom = team && search.get("room") === "team";
   const [rooms, setRooms] = useState<string[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [works, setWorks] = useState<Array<{ id: string; title: string; quantity: number }>>([]);
@@ -41,13 +43,6 @@ export function ChatBoard() {
   const [text, setText] = useState("");
   const [itemId, setItemId] = useState("");
   const [error, setError] = useState("");
-
-  async function loadRooms() {
-    const response = await fetch("/api/os/chat");
-    if (!response.ok) return;
-    const data = (await response.json()) as { rooms: Array<{ customerName: string }> };
-    setRooms(data.rooms.map((room) => room.customerName));
-  }
 
   async function loadRoom(name: string) {
     if (!name) return;
@@ -68,17 +63,49 @@ export function ChatBoard() {
   }
 
   useEffect(() => {
-    loadRooms().catch(() => undefined);
-  }, []);
+    if (!customerRooms) return;
+    let cancel = false;
+    async function load() {
+      const response = await fetch("/api/os/chat");
+      if (!response.ok || cancel) return;
+      const data = (await response.json()) as { rooms: Array<{ customerName: string }> };
+      if (!cancel) setRooms(data.rooms.map((room) => room.customerName));
+    }
+    load().catch(() => undefined);
+    return () => {
+      cancel = true;
+    };
+  }, [customerRooms]);
 
   useEffect(() => {
-    if (!customer) return;
-    loadRoom(customer).catch(() => undefined);
+    if (!customer || teamRoom) return;
+    let cancel = false;
+    async function load() {
+      const response = await fetch(`/api/os/chat?customer=${encodeURIComponent(customer)}`);
+      if (!response.ok) {
+        if (!cancel) setError("이 대화방을 열 수 없습니다.");
+        return;
+      }
+      const data = (await response.json()) as {
+        messages: Message[];
+        works: Array<{ id: string; title: string; quantity: number }>;
+        canRecord: boolean;
+      };
+      if (cancel) return;
+      setMessages(data.messages);
+      setWorks(data.works);
+      setCanRecord(data.canRecord);
+      setError("");
+    }
+    load().catch(() => undefined);
     const timer = window.setInterval(() => {
-      loadRoom(customer).catch(() => undefined);
+      load().catch(() => undefined);
     }, 8000);
-    return () => window.clearInterval(timer);
-  }, [customer]);
+    return () => {
+      cancel = true;
+      window.clearInterval(timer);
+    };
+  }, [customer, teamRoom]);
 
   async function send(event: React.FormEvent) {
     event.preventDefault();
@@ -100,27 +127,42 @@ export function ChatBoard() {
   return (
     <div className="space-y-5">
       <div>
-        <p className="text-xs font-semibold tracking-[0.16em] text-muted uppercase">프로젝트 대화</p>
-        <h1 className="text-2xl font-semibold text-ink">{customer || "대화방"}</h1>
+        <p className="text-xs font-semibold tracking-[0.16em] text-muted uppercase">{teamRoom ? "사내 대화" : "프로젝트 대화"}</p>
+        <h1 className="text-2xl font-semibold text-ink">{teamRoom ? "전체 직원방" : customer || "대화방"}</h1>
         <p className="mt-1 text-sm text-muted">
-          참여자는 대표, PM, 그 고객사에 배정된 생산팀입니다. 드라이브 링크는 새 창으로 열립니다. 대화만으로는 완료 근거가 되지 않습니다.
+          {teamRoom
+            ? "활성 대표, PM, 직원, 회계가 참여합니다."
+            : "참여자는 대표, PM, 그 고객사에 배정된 생산팀입니다. 드라이브 링크는 새 창으로 열립니다. 대화만으로는 완료 근거가 되지 않습니다."}
         </p>
       </div>
       {error ? <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
       <div className="flex flex-wrap gap-2">
-        {rooms.length === 0 ? <p className="text-sm text-muted">배정된 업무가 있는 고객사만 대화방이 생깁니다.</p> : null}
+        {team ? (
+          <button
+            type="button"
+            onClick={() => {
+              setError("");
+              router.push("/os/chat?room=team");
+            }}
+            className={`rounded-full px-3 py-1 text-sm ${teamRoom ? "bg-accent text-white" : "border border-line bg-white"}`}
+          >
+            전체 직원방
+          </button>
+        ) : null}
+        {customerRooms && rooms.length === 0 ? <p className="text-sm text-muted">배정된 업무가 있는 고객사만 대화방이 생깁니다.</p> : null}
         {rooms.map((name) => (
           <button
             key={name}
             type="button"
             onClick={() => router.push(`/os/chat?customer=${encodeURIComponent(name)}`)}
-            className={`rounded-full px-3 py-1 text-sm ${name === customer ? "bg-accent text-white" : "border border-line bg-white"}`}
+            className={`rounded-full px-3 py-1 text-sm ${!teamRoom && name === customer ? "bg-accent text-white" : "border border-line bg-white"}`}
           >
             {name}
           </button>
         ))}
       </div>
-      {customer ? (
+      {teamRoom ? <TeamRoom /> : null}
+      {customer && !teamRoom ? (
         <section className="space-y-3 rounded-2xl border border-line bg-white p-4">
           <div className="max-h-[28rem] space-y-3 overflow-y-auto">
             {messages.length === 0 ? <p className="text-sm text-muted">아직 메시지가 없습니다.</p> : null}

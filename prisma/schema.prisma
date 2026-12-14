@@ -332,6 +332,8 @@ model Staff {
   inboxCreated     InboxItem[]       @relation("InboxCreator")
   draftsCreated    OfficeDraft[]     @relation("DraftCreator")
   chatMessages     ChatMessage[]
+  teamMessages     TeamMessage[]
+  teamRead         TeamRead?
   customersAsPm    Customer[]        @relation("CustomerPm")
 
   @@index([role, active])
@@ -426,6 +428,23 @@ model ChatMessage {
   createdAt      DateTime    @default(now())
 
   @@index([roomId, createdAt])
+}
+
+model TeamMessage {
+  id         String   @id @default(cuid())
+  authorId   String?
+  author     Staff?   @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  authorName String
+  body       String
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt, id])
+}
+
+model TeamRead {
+  staffId String   @id
+  staff   Staff    @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  readAt  DateTime
 }
 
 model Customer {
