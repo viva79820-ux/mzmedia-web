@@ -138,8 +138,12 @@ const PAGES: PageDef[] = [
   legacy(1170, "os-payments", "매출·입금", "/os/finance/payments", "돈", { roles: [SA], api: ["/api/os/payments"] }),
   legacy(1180, "os-costs", "비용·원가", "/os/finance/costs", "돈", { roles: [SA], api: ["/api/os/costs"] }),
   legacy(1190, "os-reports", "경영 리포트", "/os/reports", "돈", { roles: [SA], api: ["/api/os/reports"] }),
-  legacy(1200, "os-wages", "급여명세서", "/os/wages", "돈", { roles: [SA], api: ["/api/admin/wages", "/api/admin/workers"] }),
-  legacy(1210, "os-staff", "직원", "/os/staff", "관리", { roles: [SA, MG], api: ["/api/os/staff"] }),
+  legacy(1200, "os-wages", "급여명세서", "/os/wages", "돈", {
+    roles: [SA],
+    api: ["/api/admin/wages", "/api/admin/workers"],
+    lockOthersOff: true,
+  }),
+  legacy(1210, "os-staff", "직원", "/os/staff", "관리", { roles: [SA], api: ["/api/os/staff"], lockOthersOff: true }),
   legacy(1220, "os-files", "파일·자료", "/os/files", "관리", { api: ["/api/os/files"] }),
   legacy(1230, "os-catalog", "상품 카탈로그", "/os/catalog", "관리", { roles: [SA] }),
   legacy(1240, "os-legacy-orders", "레거시 오더", "/os/legacy/orders", "관리", { roles: [SA, MG], api: ["/api/os/legacy"] }),
@@ -163,8 +167,13 @@ const PAGES: PageDef[] = [
   parked(2200, "admin-orders", "오더 관리", "/admin/orders", { api: ["/api/admin/orders"] }),
   parked(2210, "admin-products", "상품 관리", "/admin/products", { api: ["/api/admin/products"] }),
   parked(2220, "admin-inquiries", "견적 문의", "/admin/inquiries", { api: ["/api/admin/inquiries"] }),
-  parked(2230, "admin-wages", "급여명세서", "/admin/wages", { api: ["/api/admin/wages", "/api/admin/workers"] }),
+  parked(2230, "admin-wages", "급여명세서", "/admin/wages", {
+    api: ["/api/admin/wages", "/api/admin/workers"],
+    lockOthersOff: true,
+  }),
 ];
+
+const SHARED_ADMIN_BOARDS = new Set(["admin-orders", "admin-products", "admin-inquiries", "admin-wages"]);
 
 function checkRegistry() {
   const keys = new Set<string>();
@@ -194,6 +203,18 @@ function checkRegistry() {
   if (!dashboard?.ready || !dashboard.defaults.OWNER || !dashboard.defaults.MANAGER || !dashboard.defaults.STAFF) {
     throw new Error("dashboard default must be visible to every group");
   }
+  for (const key of ["os-wages", "admin-wages", "os-staff"]) {
+    const page = PAGES.find((item) => item.key === key);
+    if (!page?.lockOthersOff || !page.defaults.OWNER || page.defaults.MANAGER || page.defaults.STAFF) {
+      throw new Error(`${key} must stay with the owner`);
+    }
+  }
+  for (const key of ["admin-orders", "admin-products", "admin-inquiries"]) {
+    const page = PAGES.find((item) => item.key === key);
+    if (!page || page.lockOthersOff || !page.defaults.OWNER || page.defaults.MANAGER || page.defaults.STAFF) {
+      throw new Error(`${key} must stay owner by default`);
+    }
+  }
 }
 
 checkRegistry();
@@ -213,6 +234,12 @@ export function cleanPath(pathname: string) {
 function covers(prefix: string, pathname: string, exact?: boolean) {
   if (exact) return pathname === prefix;
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
+export function requiresStaffSession(pathname: string) {
+  const page = matchPage(pathname);
+  if (page && SHARED_ADMIN_BOARDS.has(page.key)) return true;
+  return matchApi(pathname).some((item) => SHARED_ADMIN_BOARDS.has(item.key));
 }
 
 export function matchPage(pathname: string) {
@@ -401,7 +428,11 @@ export function accessWriteError(rows: { key: string; group: string; visible: bo
     const page = byKey.get(row.key);
     if (!page || !ACCESS_GROUPS.includes(row.group as AccessGroup)) return "권한 항목을 확인해 주세요.";
     if (page.lockOwner && row.group === "OWNER" && !row.visible) return "페이지 권한 설정은 대표에게서 끌 수 없습니다.";
-    if (page.lockOthersOff && row.group !== "OWNER" && row.visible) return "페이지 권한 설정은 대표만 열 수 있습니다.";
+    if (page.lockOthersOff && row.group !== "OWNER" && row.visible) {
+      return page.key === "erp-access"
+        ? "페이지 권한 설정은 대표만 열 수 있습니다."
+        : "이 화면은 대표만 볼 수 있습니다.";
+    }
   }
   return null;
 }

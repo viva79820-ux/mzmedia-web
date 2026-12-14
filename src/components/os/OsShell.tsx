@@ -48,7 +48,7 @@ const navItems: {
   { group: "돈", href: "/os/finance/costs", label: "비용·원가", roles: ["SUPER_ADMIN"] },
   { group: "돈", href: "/os/reports", label: "경영 리포트", roles: ["SUPER_ADMIN"] },
   { group: "돈", href: "/os/wages", label: "급여명세서", roles: ["SUPER_ADMIN"] },
-  { group: "관리", href: "/os/staff", label: "직원", roles: ["SUPER_ADMIN", "MANAGER"] },
+  { group: "관리", href: "/os/staff", label: "직원", roles: ["SUPER_ADMIN"] },
   { group: "관리", href: "/os/files", label: "파일·자료" },
   { group: "관리", href: "/os/catalog", label: "상품 카탈로그", roles: ["SUPER_ADMIN"] },
   { group: "관리", href: "/os/legacy/orders", label: "레거시 오더", roles: ["SUPER_ADMIN", "MANAGER"] },

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
-import { apiAllowed, matchPage, pageAllowed } from "@/lib/erp-access";
+import { apiAllowed, matchPage, pageAllowed, requiresStaffSession } from "@/lib/erp-access";
 import { STAFF_COOKIE, verifyStaffToken } from "@/lib/staff-auth";
 import type { StaffRole } from "@/generated/prisma/client";
 
@@ -33,6 +33,14 @@ export async function proxy(request: NextRequest) {
   const api = pathname.startsWith("/api/");
   if (!isOsPage && !isOfficePage && !page && !api) return next();
 
+  const deny = () =>
+    api
+      ? NextResponse.json({ ok: false, message: "이 화면을 열 수 없습니다." }, { status: 403 })
+      : new NextResponse("페이지를 찾을 수 없습니다.", {
+          status: 404,
+          headers: { "content-type": "text/plain; charset=utf-8" },
+        });
+
   const role = await staffRole(request);
   if (!role) {
     if (isOsPage || isOfficePage) {
@@ -40,22 +48,16 @@ export async function proxy(request: NextRequest) {
       login.searchParams.set("next", pathname);
       return NextResponse.redirect(login);
     }
+    if (requiresStaffSession(pathname)) return deny();
     return next();
   }
 
   if (api) {
-    if (!(await apiAllowed(role, pathname))) {
-      return NextResponse.json({ ok: false, message: "이 화면을 열 수 없습니다." }, { status: 403 });
-    }
+    if (!(await apiAllowed(role, pathname))) return deny();
     return next();
   }
 
-  if (page && !(await pageAllowed(role, pathname))) {
-    return new NextResponse("페이지를 찾을 수 없습니다.", {
-      status: 404,
-      headers: { "content-type": "text/plain; charset=utf-8" },
-    });
-  }
+  if (page && !(await pageAllowed(role, pathname))) return deny();
   return next();
 }
 

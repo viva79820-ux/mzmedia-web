@@ -1,5 +1,6 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
+import { apiAllowed, pageAllowed, requiresStaffSession } from "@/lib/erp-access";
 import { getSessionStaff } from "@/lib/staff-auth";
 import { isManagerPlus } from "@/lib/os";
 
@@ -63,11 +64,19 @@ export async function clearAdminCookie() {
 }
 
 export async function isAdminAuthed(): Promise<boolean> {
+  const pathname = (await headers()).get("x-pathname") ?? "";
+  if (requiresStaffSession(pathname)) {
+    const staff = await getSessionStaff();
+    if (!staff) return false;
+    return pathname.startsWith("/api/")
+      ? apiAllowed(staff.role, pathname)
+      : pageAllowed(staff.role, pathname);
+  }
+
   const cookieStore = await cookies();
   const token = cookieStore.get(ADMIN_COOKIE)?.value;
   if (token && (await verifyAdminToken(token))) return true;
 
-  // MZ MEDIA OS staff can access legacy admin APIs/pages
   const staff = await getSessionStaff();
   if (staff && (isManagerPlus(staff.role) || staff.role === "ACCOUNTING")) {
     return true;
