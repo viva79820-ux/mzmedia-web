@@ -101,7 +101,8 @@ function parked(
 
 const PAGES: PageDef[] = [
   { key: "erp-calendar", label: "달력", path: "/erp/calendar", api: ["/api/erp/calendar"], kind: "new", ready: false, menu: "erp", order: 10, defaults: ALL },
-  { key: "erp-dashboard", label: "대시보드", path: "/erp/dashboard", api: ["/api/erp/dashboard"], kind: "new", ready: false, menu: "erp", order: 20, defaults: ALL },
+  { key: "erp-journal", label: "업무일지", path: "/erp/journal", api: ["/api/erp/journal"], kind: "new", ready: true, menu: "erp", order: 15, defaults: ALL },
+  { key: "erp-dashboard", label: "대시보드", path: "/erp/dashboard", api: ["/api/erp/dashboard"], kind: "new", ready: true, menu: "erp", order: 20, defaults: ALL },
   { key: "erp-work", label: "업무일정표", path: "/erp/work", api: ["/api/erp/tasks"], kind: "new", ready: true, menu: "erp", order: 30, defaults: ALL },
   { key: "erp-approvals", label: "결재", path: "/erp/approvals", api: ["/api/erp/approvals"], kind: "new", ready: false, menu: "erp", order: 40, defaults: ALL },
   { key: "erp-approval-list", label: "결재 리스트", path: "/erp/approvals/list", api: ["/api/erp/approvals/list"], kind: "new", ready: false, menu: "erp", order: 50, defaults: ALL },
@@ -175,6 +176,8 @@ function checkRegistry() {
   const staff = PAGES.find((page) => page.key === "erp-staff");
   const payroll = PAGES.find((page) => page.key === "erp-payroll");
   const work = PAGES.find((page) => page.key === "erp-work");
+  const journal = PAGES.find((page) => page.key === "erp-journal");
+  const dashboard = PAGES.find((page) => page.key === "erp-dashboard");
   if (!access?.lockOwner || !access.lockOthersOff) throw new Error("access page must stay with the owner");
   if (!staff || staff.defaults.MANAGER || staff.defaults.STAFF || !staff.defaults.OWNER) {
     throw new Error("staff list default must be owner only");
@@ -184,6 +187,12 @@ function checkRegistry() {
   }
   if (!work || !work.defaults.OWNER || !work.defaults.MANAGER || !work.defaults.STAFF) {
     throw new Error("work schedule default must be visible to every group");
+  }
+  if (!journal?.ready || !journal.defaults.OWNER || !journal.defaults.MANAGER || !journal.defaults.STAFF) {
+    throw new Error("work journal default must be visible to every group");
+  }
+  if (!dashboard?.ready || !dashboard.defaults.OWNER || !dashboard.defaults.MANAGER || !dashboard.defaults.STAFF) {
+    throw new Error("dashboard default must be visible to every group");
   }
 }
 

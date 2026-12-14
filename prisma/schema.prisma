@@ -335,6 +335,8 @@ model Staff {
   teamMessages     TeamMessage[]
   teamRead         TeamRead?
   customersAsPm    Customer[]        @relation("CustomerPm")
+  workLogs         WorkLog[]
+  workTemplates    WorkTemplate[]
 
   @@index([role, active])
 }
@@ -957,6 +959,65 @@ model OsNotification {
 
   @@index([staffId, createdAt])
   @@index([kind, createdAt])
+}
+
+// 업무일지 태그. 고객·계약에 묶인 CRM Project와 따로 둔다.
+model WorkTag {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  color     String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  logs      WorkLogTag[]
+  templates WorkTemplateTag[]
+}
+
+model WorkLog {
+  id        String   @id @default(cuid())
+  staffId   String
+  staff     Staff    @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  workDate  String
+  body      String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tags WorkLogTag[]
+
+  @@index([staffId, workDate])
+  @@index([workDate])
+}
+
+model WorkLogTag {
+  logId String
+  tagId String
+  log   WorkLog @relation(fields: [logId], references: [id], onDelete: Cascade)
+  tag   WorkTag @relation(fields: [tagId], references: [id], onDelete: Restrict)
+
+  @@id([logId, tagId])
+}
+
+model WorkTemplate {
+  id        String   @id @default(cuid())
+  staffId   String
+  staff     Staff    @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  name      String
+  body      String   @default("")
+  createdAt DateTime @default(now())
+
+  tags WorkTemplateTag[]
+
+  @@index([staffId])
+}
+
+model WorkTemplateTag {
+  templateId String
+  tagId      String
+  template   WorkTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  tag        WorkTag      @relation(fields: [tagId], references: [id], onDelete: Restrict)
+
+  @@id([templateId, tagId])
 }
 
 // 행이 없으면 코드의 페이지 기본값을 쓴다. 역할 저장값은 바꾸지 않는다.

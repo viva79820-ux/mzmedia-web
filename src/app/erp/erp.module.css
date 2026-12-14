@@ -271,3 +271,75 @@
   .nav { display: flex; }
   .menuButton, .drawer { display: none; }
 }
+
+.calTop, .calJump, .tagRow, .pick, .staffPick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.calTop { justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--erp-line); }
+.calTop h2 { font-size: 16px; }
+.calJump select, .staffPick select, .field input:not([type="checkbox"]), .field textarea, .field select, .tagRow input[type="text"], .tagRow input:not([type]) {
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 1px solid #d7dfe8;
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  font-weight: 400;
+}
+.calGrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.calWd, .calDay { min-width: 0; border-right: 1px solid var(--erp-line); border-bottom: 1px solid var(--erp-line); }
+.calWd:nth-child(7n), .calDay:nth-child(7n) { border-right: 0; }
+.calWd { padding: 7px 0; background: #f8fafc; color: var(--erp-muted); font-size: 12px; font-weight: 700; text-align: center; }
+.calDay { position: relative; min-height: 92px; padding: 4px; background: #fff; text-align: left; }
+button.calDay { width: 100%; font: inherit; color: inherit; cursor: pointer; }
+.calOpen { position: absolute; inset: 0; z-index: 0; width: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.calOut { background: #f7f9fb; color: #8b98a8; }
+.calDay[data-today] { background: #f4f7fd; }
+.calNum { position: relative; z-index: 1; display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 50%; font-size: 12px; font-weight: 730; pointer-events: none; }
+.calDay[data-today] .calNum { background: var(--erp-blue); color: #fff; }
+.calLine, .chip {
+  display: block;
+  width: 100%;
+  margin-top: 3px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: #f4f7fb;
+  color: #202d3a;
+  font-size: 11px;
+  line-height: 1.3;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.calMore { display: block; margin-top: 2px; color: var(--erp-muted); font-size: 10px; pointer-events: none; }
+.chip, .calMore { position: relative; z-index: 1; }
+.chip { color: #fff; font-weight: 700; cursor: pointer; }
+.sheet, .wide { padding: 0; border: 1px solid var(--erp-line); border-radius: 14px; color: #202d3a; }
+.sheet { width: min(560px, calc(100% - 32px)); }
+.wide { width: min(980px, calc(100% - 32px)); }
+.sheet::backdrop, .wide::backdrop { background: #1b2e4e55; }
+.dlgHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--erp-line); }
+.dlgHead h2 { font-size: 18px; }
+.dlgBody { display: grid; gap: 12px; padding: 14px 16px 16px; }
+.bundle { display: grid; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--erp-line); }
+.tag {
+  display: inline-flex;
+  margin: 0 6px 6px 0;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 730;
+  cursor: pointer;
+}
+.suggest { overflow: hidden; border: 1px solid var(--erp-line); border-radius: 8px; }
+.suggest button { display: block; width: 100%; padding: 8px 10px; border: 0; border-bottom: 1px solid var(--erp-line); background: #fff; text-align: left; }
+.suggest button:hover { background: var(--erp-soft); }
+.field { display: grid; gap: 4px; font-weight: 610; }
+.field textarea { min-height: 88px; resize: vertical; }
+.field legend { font-size: 13px; }
+.tagRow input:not([type="color"]):not([type="checkbox"]) { flex: 1 1 160px; }
+.staffPick { justify-content: flex-start; margin-top: 12px; }
+.issueLink { display: block; padding: 8px 10px; border: 1px solid var(--erp-line); border-radius: 8px; }
+.issueLink:hover { background: var(--erp-soft); }
