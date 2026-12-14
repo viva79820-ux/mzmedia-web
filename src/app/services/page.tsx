@@ -8,7 +8,7 @@ import {
   ServiceCard,
   styles,
 } from "@/components/catalog/Catalog";
-import { estimateHref, loadPublishedRoots } from "@/lib/public-catalog";
+import { estimateHref, loadPublishedRootsForBuild } from "@/lib/public-catalog";
 
 export const metadata: Metadata = {
   title: "서비스",
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 export const revalidate = 300;
 
 export default async function ServicesHubPage() {
-  const categories = await loadPublishedRoots();
+  const categories = await loadPublishedRootsForBuild();
 
   return (
     <CatalogShell>

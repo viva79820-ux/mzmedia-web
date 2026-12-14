@@ -8,7 +8,7 @@ import {
   SectionTop,
   styles,
 } from "@/components/catalog/Catalog";
-import { estimateHref, loadPublishedRoots } from "@/lib/public-catalog";
+import { estimateHref, loadPublishedRootsForBuild } from "@/lib/public-catalog";
 import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -32,7 +32,7 @@ const steps = [
 ] as const;
 
 export default async function RentalPage() {
-  const categories = await loadPublishedRoots();
+  const categories = await loadPublishedRootsForBuild();
 
   return (
     <CatalogShell>

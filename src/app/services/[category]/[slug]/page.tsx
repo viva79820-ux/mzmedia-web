@@ -18,10 +18,9 @@ import {
   parseStringList,
   type SaleMode,
 } from "@/lib/catalog";
-import { ensureCatalogSeeded } from "@/lib/catalog-db";
 import {
   estimateHref,
-  loadPublishedCatalogEntries,
+  loadPublishedCatalogForBuild,
   loadPublishedProduct,
   loadRelatedProducts,
 } from "@/lib/public-catalog";
@@ -29,8 +28,7 @@ import {
 export const revalidate = 300;
 
 export async function generateStaticParams() {
-  await ensureCatalogSeeded();
-  const { products } = await loadPublishedCatalogEntries();
+  const { products } = await loadPublishedCatalogForBuild();
   return products.map((product) => ({
     category: product.category.slug,
     slug: product.slug,

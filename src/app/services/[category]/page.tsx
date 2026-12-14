@@ -13,15 +13,13 @@ import {
   styles,
 } from "@/components/catalog/Catalog";
 import { formatPriceLabel } from "@/lib/catalog";
-import { ensureCatalogSeeded } from "@/lib/catalog-db";
-import { estimateHref, loadPublishedCatalogEntries, loadPublishedCategory, loadPublishedRoots } from "@/lib/public-catalog";
+import { estimateHref, loadPublishedCatalogForBuild, loadPublishedCategory, loadPublishedRoots } from "@/lib/public-catalog";
 import { featuredWorkCases } from "@/lib/work-cases";
 
 export const revalidate = 300;
 
 export async function generateStaticParams() {
-  await ensureCatalogSeeded();
-  const { categories } = await loadPublishedCatalogEntries();
+  const { categories } = await loadPublishedCatalogForBuild();
   return categories.map((category) => ({ category: category.slug }));
 }
 

@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import { CustomerFrame } from "@/components/customer/CustomerFrame";
 import { parseEstimateRule, type SaleMode } from "@/lib/catalog";
-import { ensureCatalogSeeded } from "@/lib/catalog-db";
 import { EstimateQuery } from "@/app/estimate/EstimateQuery";
 import { standaloneEstimateCategories } from "@/lib/estimate-target";
-import { loadPublishedCatalogEntries } from "@/lib/public-catalog";
+import { loadPublishedCatalogForBuild } from "@/lib/public-catalog";
 
 export const metadata: Metadata = {
   title: "프로젝트 견적 문의",
@@ -14,8 +13,7 @@ export const metadata: Metadata = {
 export const revalidate = 300;
 
 export default async function EstimatePage() {
-  await ensureCatalogSeeded();
-  const { products, categories } = await loadPublishedCatalogEntries();
+  const { products, categories } = await loadPublishedCatalogForBuild();
   const options = products.map((product) => ({
     id: product.id,
     slug: product.slug,

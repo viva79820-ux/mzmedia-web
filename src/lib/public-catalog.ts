@@ -109,6 +109,24 @@ export const loadPublishedProduct = cache(async (categorySlug: string, slug: str
     : null;
 });
 
+/** Build-time catalog read. Missing DATABASE_URL or a failed query yields an empty catalog so ISR can fill pages on the first request. */
+export async function loadPublishedCatalogForBuild() {
+  try {
+    await ensureCatalogSeeded();
+    return await loadPublishedCatalogEntries();
+  } catch {
+    return { categories: [], products: [] };
+  }
+}
+
+export async function loadPublishedRootsForBuild() {
+  try {
+    return await loadPublishedRoots();
+  } catch {
+    return [];
+  }
+}
+
 export async function loadRelatedProducts(categoryId: string, productId: string) {
   return prisma.serviceProduct.findMany({
     where: { categoryId, published: true, id: { not: productId } },
