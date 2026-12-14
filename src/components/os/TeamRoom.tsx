@@ -61,6 +61,9 @@ export function TeamRoom() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const lastIdRef = useRef("");
   const stickRef = useRef(true);
+  const pillTimer = useRef<number | null>(null);
+  const [datePill, setDatePill] = useState("");
+  const [pillOn, setPillOn] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -170,6 +173,29 @@ export function TeamRoom() {
     window.dispatchEvent(new Event("team-chat-read"));
   }
 
+  useEffect(() => {
+    return () => {
+      if (pillTimer.current) window.clearTimeout(pillTimer.current);
+    };
+  }, []);
+
+  function onListScroll(event: React.UIEvent<HTMLDivElement>) {
+    const box = event.currentTarget;
+    stickRef.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    const top = box.getBoundingClientRect().top;
+    let day = "";
+    for (const node of box.querySelectorAll<HTMLElement>("[data-day]")) {
+      if (node.getBoundingClientRect().bottom > top + 8) {
+        day = node.dataset.day ?? "";
+        break;
+      }
+    }
+    if (day) setDatePill(day);
+    setPillOn(true);
+    if (pillTimer.current) window.clearTimeout(pillTimer.current);
+    pillTimer.current = window.setTimeout(() => setPillOn(false), 500);
+  }
+
   function onKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
@@ -193,13 +219,11 @@ export function TeamRoom() {
           </button>
         </div>
       )}
+      <div className="relative min-h-0 flex-1">
       <div
         ref={boxRef}
-        className="min-h-0 flex-1 space-y-2 overflow-y-auto"
-        onScroll={(event) => {
-          const box = event.currentTarget;
-          stickRef.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
-        }}
+        className="h-full space-y-2 overflow-y-auto"
+        onScroll={onListScroll}
       >
         {hasMore ? (
           <button type="button" onClick={() => loadOlder().catch(() => undefined)} className="text-sm font-semibold text-accent">
@@ -227,7 +251,7 @@ export function TeamRoom() {
                   <span className="h-px flex-1 bg-line" />
                 </div>
               ) : null}
-              <article className={`flex ${message.mine ? "justify-end" : "justify-start"}`}>
+              <article data-day={day} className={`flex ${message.mine ? "justify-end" : "justify-start"}`}>
                 <div className="max-w-[85%]">
                   {grouped ? null : (
                     <p className={`mb-1 text-xs text-muted ${message.mine ? "text-right" : ""}`}>
@@ -244,6 +268,13 @@ export function TeamRoom() {
             </div>
           );
         })}
+      </div>
+        <p
+          data-date-pill=""
+          className={`pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 rounded-full bg-ink/80 px-3 py-1 text-xs text-white transition-opacity duration-300 ${pillOn && datePill ? "opacity-100" : "opacity-0"}`}
+        >
+          {datePill}
+        </p>
       </div>
       {error ? <p className="mt-2 shrink-0 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
       <form
