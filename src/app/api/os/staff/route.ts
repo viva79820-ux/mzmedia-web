@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { StaffRole } from "@/generated/prisma/client";
 import { parseCompanyEmail } from "@/lib/company-mail";
 import { prisma } from "@/lib/db";
-import { isManagerPlus } from "@/lib/os";
+import { apiAllowed } from "@/lib/erp-access";
 import {
   hashStaffPassword,
   requireStaff,
@@ -46,22 +46,9 @@ function fail(error: unknown) {
 
 export async function GET() {
   try {
+    // Pickers use their own APIs. This list includes contact fields, so it follows the owner-only page.
     const staff = await requireStaff();
-    if (!isManagerPlus(staff.role)) {
-      // employees can list active staff for assignee pickers
-      const list = await prisma.staff.findMany({
-        where: { active: true },
-        select: {
-          id: true,
-          name: true,
-          username: true,
-          role: true,
-          active: true,
-        },
-        orderBy: { name: "asc" },
-      });
-      return NextResponse.json({ staff: list });
-    }
+    if (!(await apiAllowed(staff.role, "/api/os/staff"))) throw new Error("FORBIDDEN");
     const list = await prisma.staff.findMany({
       orderBy: [{ role: "asc" }, { name: "asc" }],
       select: {
