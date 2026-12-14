@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { Pool } from "pg";
+import { getPool as sharedPool } from "@/lib/db";
 import { cardsMatch, chooseStandards, classifyQuestion, learnableAnswer, nearbyCard, publicWords, type HomeReply } from "@/lib/home/answer";
 
 export type HomeAsk = {
@@ -21,7 +21,6 @@ export type HomeAsk = {
 
 const filePath = path.join(process.cwd(), "data", "home-asks.json");
 
-let pool: Pool | null = null;
 let ready: Promise<void> | null = null;
 
 function useDatabase() {
@@ -29,10 +28,8 @@ function useDatabase() {
 }
 
 function getPool() {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) return null;
-  pool ??= new Pool({ connectionString, max: 1, connectionTimeoutMillis: 15_000 });
-  return pool;
+  if (!process.env.DATABASE_URL) return null;
+  return sharedPool();
 }
 
 function ensureTable() {

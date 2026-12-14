@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { Pool } from "pg";
+import { getPool } from "@/lib/db";
 import { ORG } from "@/lib/office/org";
 
 const MIGRATION = path.join(process.cwd(), "prisma", "migrations", "20261103000000_ai_office", "migration.sql");
@@ -16,12 +16,8 @@ export function ensureOfficeSchema() {
 }
 
 async function applyOfficeSchema() {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) throw new Error("DATABASE_URL is not set");
-
-  const pool = new Pool({ connectionString, max: 1, connectionTimeoutMillis: 15_000 });
-  try {
-    const found = await pool.query(`SELECT to_regclass('public."OfficeJob"') AS name`);
+  const pool = getPool();
+  const found = await pool.query(`SELECT to_regclass('public."OfficeJob"') AS name`);
     if (!found.rows[0]?.name) {
       const sql = readFileSync(MIGRATION, "utf8");
       const statements = sql
@@ -101,7 +97,4 @@ async function applyOfficeSchema() {
         ],
       );
     }
-  } finally {
-    await pool.end();
-  }
 }
