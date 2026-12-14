@@ -19,6 +19,32 @@ function seoulDay(iso: string) {
   }).format(new Date(iso));
 }
 
+function seoulMinute(iso: string) {
+  return new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).format(new Date(iso));
+}
+
+function MessageBody({ text }: { text: string }) {
+  const parts = text.split(/(https?:\/\/[^\s]+)/g);
+  return (
+    <p className="whitespace-pre-wrap text-sm leading-5">
+      {parts.map((part, index) =>
+        /^https?:\/\//.test(part) ? (
+          <a key={`${index}-${part}`} href={part} target="_blank" rel="noopener noreferrer" className="text-accent underline">
+            {part}
+          </a>
+        ) : (
+          <span key={`${index}-${part}`}>{part}</span>
+        ),
+      )}
+    </p>
+  );
+}
+
 function merge(current: Message[], incoming: Message[]) {
   const map = new Map<string, Message>();
   for (const message of [...current, ...incoming]) map.set(message.id, message);
@@ -32,6 +58,7 @@ export function TeamRoom() {
   const [error, setError] = useState("");
   const [perm, setPerm] = useState<NotificationPermission | "unsupported" | "unknown">("unknown");
   const boxRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const lastIdRef = useRef("");
   const stickRef = useRef(true);
 
@@ -47,6 +74,14 @@ export function TeamRoom() {
     if (!box || !stickRef.current) return;
     box.scrollTop = box.scrollHeight;
   }, [messages]);
+
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    input.style.height = "auto";
+    const max = 5 * 20 + 16;
+    input.style.height = `${Math.min(input.scrollHeight, max)}px`;
+  }, [text]);
 
   useEffect(() => {
     let alive = true;
@@ -143,10 +178,9 @@ export function TeamRoom() {
   }
 
   return (
-    <section className="space-y-3 rounded-2xl border border-line bg-white p-4">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-muted">글만 보내며, 링크는 주소 그대로 보입니다.</p>
-        {perm === "unsupported" ? null : (
+    <section className="flex h-[calc(100dvh-19rem)] min-h-72 flex-col rounded-2xl border border-line bg-white p-4 lg:h-[calc(100dvh-16.5rem)]">
+      {perm === "unsupported" ? null : (
+        <div className="mb-2 flex shrink-0 justify-end">
           <button
             type="button"
             disabled={perm === "granted"}
@@ -157,11 +191,11 @@ export function TeamRoom() {
           >
             {perm === "granted" ? "알림 켜짐" : "알림 켜기"}
           </button>
-        )}
-      </div>
+        </div>
+      )}
       <div
         ref={boxRef}
-        className="max-h-[28rem] space-y-3 overflow-y-auto"
+        className="min-h-0 flex-1 space-y-2 overflow-y-auto"
         onScroll={(event) => {
           const box = event.currentTarget;
           stickRef.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
@@ -175,46 +209,65 @@ export function TeamRoom() {
         {messages.length === 0 ? <p className="text-sm text-muted">아직 메시지가 없습니다.</p> : null}
         {messages.map((message, index) => {
           const day = seoulDay(message.createdAt);
-          const previous = index > 0 ? seoulDay(messages[index - 1].createdAt) : "";
+          const minute = seoulMinute(message.createdAt);
+          const previous = messages[index - 1];
+          const previousDay = previous ? seoulDay(previous.createdAt) : "";
+          const grouped =
+            previous &&
+            previousDay === day &&
+            previous.mine === message.mine &&
+            (message.mine || previous.authorName === message.authorName) &&
+            seoulMinute(previous.createdAt) === minute;
           return (
             <div key={message.id}>
-              {day !== previous ? (
+              {day !== previousDay ? (
                 <div className="flex items-center gap-3 py-1 text-xs text-muted">
                   <span className="h-px flex-1 bg-line" />
                   <span>{day}</span>
                   <span className="h-px flex-1 bg-line" />
                 </div>
               ) : null}
-              <article className={message.mine ? "text-right" : ""}>
-                <p className="text-xs text-muted">
-                  {message.authorName} · {new Date(message.createdAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}
-                </p>
-                <div className={`mt-1 inline-block max-w-[85%] rounded-xl px-3 py-2 text-left ${message.mine ? "bg-accent/10" : "bg-paper"}`}>
-                  <p className="whitespace-pre-wrap text-sm">{message.body}</p>
+              <article className={`flex ${message.mine ? "justify-end" : "justify-start"}`}>
+                <div className="max-w-[85%]">
+                  {grouped ? null : (
+                    <p className={`mb-1 text-xs text-muted ${message.mine ? "text-right" : ""}`}>
+                      {message.mine ? minute : `${message.authorName} · ${minute}`}
+                    </p>
+                  )}
+                  <div
+                    className={`inline-block rounded-xl px-3 py-2 text-left ${message.mine ? "bg-[#e3e9f5]" : "border border-line bg-white"}`}
+                  >
+                    <MessageBody text={message.body} />
+                  </div>
                 </div>
               </article>
             </div>
           );
         })}
       </div>
-      {error ? <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
+      {error ? <p className="mt-2 shrink-0 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
       <form
         onSubmit={(event) => {
           event.preventDefault();
           send().catch(() => setError("보내지 못했습니다."));
         }}
-        className="space-y-2"
+        className="mt-3 shrink-0"
       >
-        <textarea
-          required
-          maxLength={2000}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={onKeyDown}
-          placeholder="메시지"
-          className="min-h-20 w-full rounded-lg border border-line px-3 py-2 text-sm"
-        />
-        <button className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-white">보내기</button>
+        <div className="flex items-end gap-2">
+          <textarea
+            ref={inputRef}
+            required
+            rows={1}
+            maxLength={2000}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={onKeyDown}
+            placeholder="메시지"
+            className="max-h-[7.25rem] min-h-9 w-full resize-none overflow-y-auto rounded-lg border border-line px-3 py-2 text-sm leading-5"
+          />
+          <button className="shrink-0 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-white">보내기</button>
+        </div>
+        <p className="mt-1 text-xs text-muted">Enter 보내기 · Shift+Enter 줄바꿈</p>
       </form>
     </section>
   );
