@@ -366,6 +366,7 @@ model Staff {
   approvalFormSteps ApprovalFormStep[]
   submittedApprovals ApprovalDocument[] @relation("ApprovalSubmitter")
   approvalActions  ApprovalAction[]
+  assistantHistories AssistantHistory[]
 
   @@index([role, active])
 }
@@ -1189,6 +1190,19 @@ model ApprovalAction {
 model ApprovalNumber {
   year Int @id
   next Int
+}
+
+// 검색 도우미 본인 이력. 질문 원문과 답은 두지 않는다.
+model AssistantHistory {
+  id         String @id @default(cuid())
+  staffId    String
+  staff      Staff  @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  title      String
+  kind       String
+  askedOn    String
+  askedClock String
+
+  @@index([staffId, askedOn, askedClock])
 }
 
 // 행이 없으면 코드의 페이지 기본값을 쓴다. 역할 저장값은 바꾸지 않는다.

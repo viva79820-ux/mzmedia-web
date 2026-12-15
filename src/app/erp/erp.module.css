@@ -435,7 +435,27 @@ button.calDay { width: 100%; font: inherit; color: inherit; cursor: pointer; }
 .stack > .line { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--erp-line); border-radius: 8px; overflow: visible; color: inherit; font-size: inherit; white-space: normal; }
 .editor { min-height: 140px; }
 
-.ask { display: grid; gap: 12px; padding: 16px; }
+.ask { display: grid; padding: 0; }
+.askBoard { display: grid; grid-template-columns: 230px minmax(0, 1fr); min-height: 320px; }
+.askThreads { min-width: 0; border-right: 1px solid var(--erp-line); }
+.askThreads h2 { margin: 0; padding: 12px; font-size: 13px; }
+.askThreads button {
+  display: grid;
+  width: 100%;
+  gap: 2px;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--erp-line);
+  background: #fff;
+  padding: 12px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.askThreads button[aria-pressed="true"] { background: var(--erp-soft); }
+.askThreads small, .askEmpty { color: var(--erp-muted); }
+.askEmpty { margin: 0; padding: 0 12px 12px; }
+.askMain { display: grid; align-content: start; gap: 12px; min-width: 0; padding: 16px; }
 .askExamples { display: flex; flex-wrap: wrap; gap: 8px; }
 .askLog { display: grid; gap: 10px; }
 .askMine, .askReply {
@@ -457,4 +477,6 @@ button.calDay { width: 100%; font: inherit; color: inherit; cursor: pointer; }
   .me, .hr { display: grid; grid-template-columns: 1fr; }
   .formGrid { grid-template-columns: minmax(0, 1fr); }
   .askMine { margin-left: 0; }
+  .askBoard { grid-template-columns: minmax(0, 1fr); }
+  .askThreads { border-right: 0; border-bottom: 1px solid var(--erp-line); }
 }

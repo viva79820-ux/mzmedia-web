@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { answerAssistant } from "@/lib/assistant-answer";
+import { isMissingHistoryTable, saveAssistantHistory } from "@/lib/assistant-history";
 import { pageAllowed } from "@/lib/erp-access";
 import { getSessionStaff } from "@/lib/staff-auth";
 
@@ -24,8 +25,16 @@ export async function POST(request: Request) {
   const question = typeof body?.question === "string" ? body.question : "";
   if (!question.trim()) return message("질문을 입력해 주세요.", 400);
   try {
-    const reply = await answerAssistant(staff, question);
-    return NextResponse.json({ ok: true, ...reply });
+    const { reply, record } = await answerAssistant(staff, question);
+    let history = null;
+    if (record) {
+      try {
+        history = await saveAssistantHistory(staff.id, record.kind);
+      } catch (error) {
+        if (!isMissingHistoryTable(error)) throw error;
+      }
+    }
+    return NextResponse.json({ ok: true, ...reply, history });
   } catch (error) {
     console.error(error);
     return message("질문을 처리하지 못했습니다.", 500);

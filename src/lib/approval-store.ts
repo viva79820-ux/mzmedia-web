@@ -14,6 +14,7 @@ import {
   firstQuery,
   isClientToken,
   isDocumentId,
+  isIsoDate,
   countedLeaveDays,
   leaveSpanFromSnapshot,
   leaveWeekdays,
@@ -97,7 +98,8 @@ const leaveDocPick = {
   steps: { select: { kind: true, staffId: true, role: true } },
 } as const;
 
-export async function loadOwnLeave(viewer: { id: string; name: string }) {
+export async function loadOwnLeave(viewer: { id: string; name: string }, asOf?: string) {
+  const day = asOf && isIsoDate(asOf) ? asOf : seoulToday();
   const [staff, docs] = await Promise.all([
     prisma.staff.findUnique({ where: { id: viewer.id }, select: { name: true, title: true, hireDate: true } }),
     prisma.approvalDocument.findMany({
@@ -111,8 +113,11 @@ export async function loadOwnLeave(viewer: { id: string; name: string }) {
     if (!span) return [];
     return [{ id: doc.id, number: doc.number, start: span.start, end: span.end, days: span.days, dates: span.dates, reason: span.reason }];
   });
-  const used = countedLeaveDays(uses.map((row) => ({ staffId: viewer.id, dates: row.dates })));
-  const accrued = accruedLeave(staff?.hireDate ?? "", seoulToday());
+  const used = countedLeaveDays(uses.map((row) => ({
+    staffId: viewer.id,
+    dates: asOf && isIsoDate(asOf) ? row.dates.filter((date) => date <= day) : row.dates,
+  })));
+  const accrued = accruedLeave(staff?.hireDate ?? "", day);
   return {
     name: staff?.name ?? viewer.name,
     title: staff?.title ?? "",
@@ -358,8 +363,9 @@ export async function loadList(viewer: Viewer, params: Record<string, string | s
 }
 
 // 결재 리스트의 이번 달 범위만 쓰고, 결재선에 있는 타인 문서는 빼서 본인 상신만 남긴다.
-export async function loadOwnRecentApprovals(viewer: Viewer) {
-  const filter = listFilter({}, seoulToday());
+export async function loadOwnRecentApprovals(viewer: Viewer, asOf?: string) {
+  const day = asOf && isIsoDate(asOf) ? asOf : seoulToday();
+  const filter = listFilter({}, day);
   const documents = await prisma.approvalDocument.findMany({
     where: { submitterId: viewer.id, submittedAt: submittedRange(filter) },
     include: { submitter: { select: { name: true } }, steps: { select: { order: true, label: true } } },

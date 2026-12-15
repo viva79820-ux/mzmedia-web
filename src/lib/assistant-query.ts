@@ -4,6 +4,14 @@ export const ASSISTANT_EXAMPLES = [
   { label: "오늘 내 업무일지", query: "오늘 내 업무일지는?" },
 ] as const;
 
+export const ASSISTANT_TITLES = {
+  leave: "내 잔여 연차",
+  approval: "내가 올린 최근 결재 상태",
+  journal: "오늘 내 업무일지",
+} as const;
+
+export type AssistantRecordKind = keyof typeof ASSISTANT_TITLES;
+
 export type AssistantKind = "leave" | "approval" | "journal" | "attendance" | "pay" | "other" | "hidden" | "unsupported";
 
 const EXAMPLE_TEXT = ASSISTANT_EXAMPLES.map((item) => item.query);
@@ -54,6 +62,12 @@ export function assistantExamples() {
   return [...EXAMPLE_TEXT];
 }
 
+export function recordedTitle(raw: string): { kind: AssistantRecordKind; title: string } | null {
+  const kind = classifyAssistantQuestion(raw);
+  if (kind !== "leave" && kind !== "approval" && kind !== "journal") return null;
+  return { kind, title: ASSISTANT_TITLES[kind] };
+}
+
 export function hiddenScreen(text: string) {
   const clean = normalize(text);
   if (/레거시/.test(clean)) return "/os/legacy/orders";
@@ -98,6 +112,15 @@ export function checkAssistantQuestions() {
   assertKind(`내 잔여 연차 c${"a".repeat(24)}`, "other");
   assertKind(`오늘 일지 ${"01234567-89ab-4def-8123-456789abcdef"}`, "other");
   if (assistantExamples().length !== 3) throw new Error("assistant examples");
+  const leave = recordedTitle("본인 연차 잔여 알려줘");
+  const approval = recordedTitle("내가 올린 결재");
+  const journal = recordedTitle("오늘 내가 쓴 일지");
+  if (!leave || leave.title !== ASSISTANT_TITLES.leave) throw new Error("history leave title");
+  if (!approval || approval.title !== ASSISTANT_TITLES.approval) throw new Error("history approval title");
+  if (!journal || journal.title !== ASSISTANT_TITLES.journal) throw new Error("history journal title");
+  if (recordedTitle("오늘 날씨") || recordedTitle("내 시급") || recordedTitle("어제 업무일지") || recordedTitle("다른 직원 잔여 연차")) {
+    throw new Error("history must skip unsupported questions");
+  }
 }
 
 checkAssistantQuestions();
