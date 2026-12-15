@@ -54,9 +54,12 @@ export default async function CalendarPage({
   const data = await readCalendar(staff, month);
   const attendanceInput = erpAttendanceInput();
   const monthHasAttendance = data.entries.some((entry) => entry.workDate.startsWith(month));
+  const legacyRecord = !attendanceInput && monthHasAttendance;
+  const rowText = (line: string) => (legacyRecord ? `${line} · 기존 ERP 근태 기록` : line);
   const selfStatus = !data.self || attendanceInput || data.self.openWorkDate || data.self.todayEntry || data.self.status === "휴가"
     ? data.self?.status ?? ""
     : "미연동";
+  const legacyToday = !attendanceInput && selfStatus !== "휴가" && selfStatus !== "미연동" && Boolean(data.self?.todayEntry || data.self?.openWorkDate);
   const [year, mon] = month.split("-");
   const closeHref = `/erp/calendar?month=${month}`;
   const day = typeof query.day === "string" && query.day.startsWith(`${month}-`) ? query.day : "";
@@ -84,6 +87,7 @@ export default async function CalendarPage({
               <p className={styles.muted}>{data.self.scheduleLabel}</p>
               <p>오늘 상태 <span className={`${styles.badge} ${selfStatus === "로그인" ? styles.badgeIn : selfStatus === "휴가" ? styles.badgeLeave : styles.badgeOut}`}>{selfStatus}</span>
                 {data.self.openWorkDate && data.self.openWorkDate !== data.today ? ` · ${data.self.openWorkDate} 미퇴근` : ""}
+                {legacyToday ? " · 기존 ERP 근태 기록" : ""}
               </p>
             </div>
           </div>
@@ -118,7 +122,7 @@ export default async function CalendarPage({
             {monthCells(month).map((cell, index) => {
               if (!cell.date) return <div key={`pad-${index}`} className={styles.dayPad} />;
               const lines = [
-                ...data.entries.filter((entry) => entry.workDate === cell.date).map((entry) => ({ key: entry.id, text: entry.line })),
+                ...data.entries.filter((entry) => entry.workDate === cell.date).map((entry) => ({ key: entry.id, text: rowText(entry.line) })),
                 ...data.leaves.filter((mark) => mark.workDate === cell.date).map((mark) => ({ key: mark.id, text: `${mark.name} · 휴가` })),
               ];
               const shown = lines.slice(0, 3);
@@ -138,7 +142,7 @@ export default async function CalendarPage({
             })}
           </div>
         </div>
-        <p className={styles.caption}>{attendanceInput || monthHasAttendance ? `이 달 완료 합계 ${formatHours(data.completedMinutes)}시간. 미퇴근은 합계에서 뺍니다.` : "이 달 근로시간 미연동"}</p>
+        <p className={styles.caption}>{attendanceInput ? `이 달 완료 합계 ${formatHours(data.completedMinutes)}시간. 미퇴근은 합계에서 뺍니다.` : legacyRecord ? `기존 ERP 근태 기록 · 이 달 완료 합계 ${formatHours(data.completedMinutes)}시간. 미퇴근은 합계에서 뺍니다.` : "이 달 근로시간 미연동"}</p>
       </article>
       {day && (
         <DayDialog
@@ -159,7 +163,7 @@ export default async function CalendarPage({
             const part = entry.schedule === "AM" || entry.schedule === "PM";
             return (
               <section key={entry.id} className={styles.personBlock}>
-                <p>{entry.line}</p>
+                <p>{rowText(entry.line)}</p>
                 <p className={styles.muted}>예정 {SCHEDULES[entry.schedule].start}–{SCHEDULES[entry.schedule].end} · {breakText(entry)} · 근로 {formatHours(entry.workMinutes)}시간</p>
                 {entry.open && <p className={styles.warning}>미퇴근 · 완료 합계에서 빠져 있습니다.</p>}
                 {entry.needsReview && <p className={styles.warning}>{entry.reviewReason}. 출퇴근 기록은 그대로 둡니다.</p>}
