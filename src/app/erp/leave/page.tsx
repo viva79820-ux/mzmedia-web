@@ -23,6 +23,7 @@ export default async function LeavePage() {
       </section>
     );
   }
+  const listed = data.uses.reduce((sum, row) => sum + row.days, 0);
   return (
     <>
       <div className={styles.heading}>
@@ -37,6 +38,7 @@ export default async function LeavePage() {
         <article className={`${styles.card} ${styles.stat}`}><span>잔여</span><strong>{countText(data.remaining)}</strong></article>
       </div>
       <p className={styles.caption}>입사일 기준 1개월당 1개가 생성됩니다.</p>
+      {listed !== data.used ? <p className={styles.caption}>겹치는 평일은 사용 합계에서 한 번만 셉니다.</p> : null}
       <article className={styles.card}>
         {data.uses.length === 0 ? <p className={styles.empty}>최종 승인된 휴가가 없습니다.</p> : (
           <div className={styles.scroll}>

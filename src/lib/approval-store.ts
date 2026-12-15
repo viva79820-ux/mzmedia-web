@@ -14,6 +14,7 @@ import {
   firstQuery,
   isClientToken,
   isDocumentId,
+  countedLeaveDays,
   leaveSpanFromSnapshot,
   leaveWeekdays,
   listFilter,
@@ -108,9 +109,9 @@ export async function loadOwnLeave(viewer: { id: string; name: string }) {
   const uses = docs.flatMap((doc) => {
     const span = leaveSpanFromSnapshot(doc);
     if (!span) return [];
-    return [{ id: doc.id, number: doc.number, start: span.start, end: span.end, days: span.days, reason: span.reason }];
+    return [{ id: doc.id, number: doc.number, start: span.start, end: span.end, days: span.days, dates: span.dates, reason: span.reason }];
   });
-  const used = uses.reduce((sum, row) => sum + row.days, 0);
+  const used = countedLeaveDays(uses.map((row) => ({ staffId: viewer.id, dates: row.dates })));
   const accrued = accruedLeave(staff?.hireDate ?? "", seoulToday());
   return {
     name: staff?.name ?? viewer.name,
@@ -119,7 +120,7 @@ export async function loadOwnLeave(viewer: { id: string; name: string }) {
     accrued,
     used,
     remaining: accrued === null ? null : accrued - used,
-    uses,
+    uses: uses.map((row) => ({ id: row.id, number: row.number, start: row.start, end: row.end, days: row.days, reason: row.reason })),
   };
 }
 
@@ -133,34 +134,38 @@ export async function approvedLeaveMarks(
   const docs = await prisma.approvalDocument.findMany({
     where: { status: "APPROVED", formKey: "leave", submitterId: { in: people.map((person) => person.id) } },
     select: leaveDocPick,
+    orderBy: [{ submittedAt: "asc" }, { id: "asc" }],
   });
   const start = `${month}-01`;
   const end = `${month}-31`;
-  const marks: {
+  const marks = new Map<string, {
     id: string;
     staffId: string;
     name: string;
     workDate: string;
     reason: string;
     documentId: string | null;
-  }[] = [];
+  }>();
   for (const doc of docs) {
     const span = leaveSpanFromSnapshot(doc);
     if (!span) continue;
     const readable = canReadDocument(viewer, doc);
     for (const workDate of span.dates) {
       if (workDate < start || workDate > end) continue;
-      marks.push({
-        id: `${doc.id}:${workDate}`,
+      const key = `${doc.submitterId}:${workDate}`;
+      const next = {
+        id: key,
         staffId: doc.submitterId,
         name: names.get(doc.submitterId) ?? "직원",
         workDate,
         reason: readable ? span.reason : "",
         documentId: readable ? doc.id : null,
-      });
+      };
+      const prev = marks.get(key);
+      if (!prev || (!prev.documentId && next.documentId)) marks.set(key, next);
     }
   }
-  return marks.sort((a, b) => a.name.localeCompare(b.name, "ko") || a.workDate.localeCompare(b.workDate));
+  return [...marks.values()].sort((a, b) => a.name.localeCompare(b.name, "ko") || a.workDate.localeCompare(b.workDate));
 }
 
 export async function loadComposer(viewer: Viewer) {

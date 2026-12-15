@@ -84,6 +84,14 @@ export function weekdaysInclusive(start: string, end: string) {
   return dates ? dates.length : null;
 }
 
+export function countedLeaveDays(rows: { staffId: string; dates: string[] }[]) {
+  const seen = new Set<string>();
+  for (const row of rows) {
+    for (const date of row.dates) seen.add(`${row.staffId}:${date}`);
+  }
+  return seen.size;
+}
+
 export function accruedLeave(hireDate: string, today: string) {
   if (!hireDate.trim()) return null;
   if (!isIsoDate(hireDate) || !isIsoDate(today)) return null;
@@ -439,5 +447,21 @@ export function checkApprovalRules() {
   const approvedSpan = leaveSpanFromSnapshot({ ...snapshot, status: "APPROVED" });
   if (!approvedSpan || approvedSpan.days !== 5 || approvedSpan.dates.join() !== week.join() || approvedSpan.reason !== "개인 사유") {
     throw new Error("approved snapshot");
+  }
+  const monWed = weekdayDates("2026-12-14", "2026-12-16");
+  const wedFri = weekdayDates("2026-12-16", "2026-12-18");
+  const friMon = weekdayDates("2026-12-18", "2026-12-21");
+  if (!monWed || !wedFri || !friMon) throw new Error("overlap ranges");
+  if (countedLeaveDays([{ staffId: "a", dates: monWed }, { staffId: "a", dates: wedFri }]) !== 5) {
+    throw new Error("overlapping weekdays once");
+  }
+  if (countedLeaveDays([{ staffId: "a", dates: monWed }, { staffId: "a", dates: monWed }]) !== monWed.length) {
+    throw new Error("same span once");
+  }
+  if (countedLeaveDays([{ staffId: "a", dates: wedFri }, { staffId: "a", dates: friMon }]) !== 4) {
+    throw new Error("weekend overlap");
+  }
+  if (countedLeaveDays([{ staffId: "a", dates: monWed }, { staffId: "b", dates: monWed }]) !== monWed.length * 2) {
+    throw new Error("different staff");
   }
 }

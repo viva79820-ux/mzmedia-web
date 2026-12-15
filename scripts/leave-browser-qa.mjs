@@ -52,7 +52,18 @@ check("desktop approvals overflow", (await overflow(employeeWide.page)) === 0, S
 
 await employeeWide.page.goto(`${base}/erp/leave`, { waitUntil: "networkidle" });
 const leaveText = await employeeWide.page.locator("body").innerText();
-check("desktop leave shows own totals and history", leaveText.includes("발생") && leaveText.includes("사용") && leaveText.includes("7") && leaveText.includes("평일다섯검수") && leaveText.includes("입사일 기준 1개월당 1개가 생성됩니다.") && !leaveText.includes("잔여부족"));
+const leaveJson = await employeeWide.page.evaluate(async () => fetch("/api/erp/leave").then((response) => response.json()));
+const stats = await employeeWide.page.locator("article strong").allInnerTexts();
+const listedDays = (await employeeWide.page.locator("tbody tr td:nth-child(2)").allInnerTexts()).reduce((sum, value) => sum + Number(value), 0);
+check("desktop leave shows own totals and history", leaveText.includes("발생") && leaveText.includes("사용") && leaveText.includes("평일다섯검수") && leaveText.includes("입사일 기준 1개월당 1개가 생성됩니다.") && !leaveText.includes("잔여부족"));
+check(
+  "desktop leave total matches the api and counts an overlap once",
+  stats[1] === String(leaveJson.used)
+    && stats[2] === String(leaveJson.remaining)
+    && listedDays > leaveJson.used
+    && leaveText.includes("겹치는 평일은 사용 합계에서 한 번만 셉니다."),
+  `shown ${stats.join("/")} api ${leaveJson.used}/${leaveJson.remaining} listed ${listedDays}`,
+);
 const detail = employeeWide.page.locator("tr", { hasText: "평일다섯검수" }).getByRole("link", { name: "상세보기" });
 check("detail link opens a new tab", (await detail.getAttribute("target")) === "_blank");
 const [popup] = await Promise.all([
@@ -68,7 +79,32 @@ check(
   `${popup.url()} | ${employeeWide.page.url()} | ${popupText.slice(0, 180).replace(/\s+/g, " ")}`,
 );
 await popup.close();
+await employeeWide.page.goto(`${base}/erp/calendar?month=2027-01&day=2027-01-06`, { waitUntil: "networkidle" });
+const overlapCell = await employeeWide.page.locator('a[href*="day=2027-01-06"]').innerText();
+const overlapDialog = await employeeWide.page.locator("dialog").innerText();
+const january = await employeeWide.page.evaluate(async () => fetch("/api/erp/calendar?month=2027-01").then((response) => response.json()));
+const januaryCounts = {};
+for (const date of january.leaveDates ?? []) januaryCounts[date] = (januaryCounts[date] ?? 0) + 1;
+check(
+  "desktop calendar shows one mark for an overlapping weekday",
+  (overlapCell.match(/연차이하 · 휴가/g) ?? []).length === 1
+    && (overlapDialog.match(/연차이하 · 휴가/g) ?? []).length === 1
+    && januaryCounts["2027-01-06"] === 1
+    && Object.values(januaryCounts).every((count) => count === 1),
+  `${overlapCell.replace(/\s+/g, " ")} | ${JSON.stringify(januaryCounts)}`,
+);
 await employeeWide.context.close();
+
+const managerWide = await openAs("leave-manager", 1440);
+await managerWide.page.goto(`${base}/erp/calendar?month=2027-01&day=2027-01-04`, { waitUntil: "networkidle" });
+const sharedDialog = await managerWide.page.locator("dialog").innerText();
+check(
+  "desktop calendar keeps a separate mark for each employee",
+  (sharedDialog.match(/연차이하 · 휴가/g) ?? []).length === 1
+    && (sharedDialog.match(/다른사원 · 휴가/g) ?? []).length === 1,
+  sharedDialog.replace(/\s+/g, " ").slice(0, 240),
+);
+await managerWide.context.close();
 
 const employeeNarrow = await openAs("leave-employee", 390);
 await employeeNarrow.page.goto(`${base}/erp/calendar?month=2026-12&day=2026-12-16`, { waitUntil: "networkidle" });

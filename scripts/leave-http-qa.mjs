@@ -385,6 +385,140 @@ check(
 );
 await pool.query(`UPDATE "ApprovalForm" SET "fields" = $2::jsonb WHERE "id" = $1`, [forms.leave, JSON.stringify(formFields.leave)]);
 
+check("restore role line", (await saveLine(roleLine)).status === 200);
+leaveKeys = await fieldKeys("leave");
+
+async function approveFinal(id) {
+  const first = await api(manager.cookie, "POST", `/api/erp/approvals/${id}`, { action: "approve", comment: "1단계" });
+  const final = await api(owner.cookie, "POST", `/api/erp/approvals/${id}`, { action: "approve", comment: "최종" });
+  return { first, final };
+}
+
+function dateCounts(dates) {
+  const counts = {};
+  for (const date of dates) counts[date] = (counts[date] ?? 0) + 1;
+  return counts;
+}
+
+const beforeOverlap = await api(employee.cookie, "GET", "/api/erp/leave");
+const monWed = await api(employee.cookie, "POST", "/api/erp/approvals", leaveBody(leaveKeys, randomUUID(), "2027-01-04", "2027-01-06", "월수겹침"));
+check("overlap first step does not deduct", monWed.status === 200 && (await api(manager.cookie, "POST", `/api/erp/approvals/${monWed.data.id}`, { action: "approve", comment: "1단계" })).data?.status === "PENDING" && (await api(employee.cookie, "GET", "/api/erp/leave")).data?.used === beforeOverlap.data.used);
+const monWedFinal = await api(owner.cookie, "POST", `/api/erp/approvals/${monWed.data.id}`, { action: "approve", comment: "최종" });
+const wedFri = await api(employee.cookie, "POST", "/api/erp/approvals", leaveBody(leaveKeys, randomUUID(), "2027-01-06", "2027-01-08", "수금겹침"));
+const wedFriFinal = await approveFinal(wedFri.data.id);
+const overlapLeave = await api(employee.cookie, "GET", "/api/erp/leave");
+const overlapDocs = (overlapLeave.data?.uses ?? []).filter((row) => row.reason === "월수겹침" || row.reason === "수금겹침");
+const overlapCalendar = dateCounts((await api(employee.cookie, "GET", "/api/erp/calendar?month=2027-01")).data?.leaveDates ?? []);
+const overlapDays = ["2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08"];
+check(
+  "monday-wednesday and wednesday-friday count five days once",
+  monWedFinal.data?.status === "APPROVED"
+    && wedFriFinal.final.data?.status === "APPROVED"
+    && overlapLeave.data?.used === beforeOverlap.data.used + 5
+    && overlapDocs.map((row) => row.days).join() === "3,3"
+    && overlapDays.every((date) => overlapCalendar[date] === 1)
+    && overlapCalendar["2027-01-09"] === undefined
+    && overlapCalendar["2027-01-10"] === undefined,
+  `used ${overlapLeave.data?.used} docs ${overlapDocs.map((row) => row.days).join()} dates ${JSON.stringify(overlapCalendar)}`,
+);
+const overlapRetry = await api(owner.cookie, "POST", `/api/erp/approvals/${monWed.data.id}`, { action: "approve", comment: "다시" });
+const monWedStored = await pool.query(`SELECT "values", "status" FROM "ApprovalDocument" WHERE "id" = $1`, [monWed.data.id]);
+const monWedActions = await pool.query(`SELECT count(*)::int AS n FROM "ApprovalAction" WHERE "documentId" = $1`, [monWed.data.id]);
+check(
+  "overlap retry keeps the filed days and history",
+  overlapRetry.status === 409
+    && monWedStored.rows[0].status === "APPROVED"
+    && monWedStored.rows[0].values._weekdays === "3"
+    && monWedActions.rows[0].n === 2
+    && (await api(employee.cookie, "GET", "/api/erp/leave")).data?.used === beforeOverlap.data.used + 5,
+);
+
+const sameA = await api(employee.cookie, "POST", "/api/erp/approvals", leaveBody(leaveKeys, randomUUID(), "2027-01-11", "2027-01-13", "같은기간하나"));
+const sameB = await api(employee.cookie, "POST", "/api/erp/approvals", leaveBody(leaveKeys, randomUUID(), "2027-01-11", "2027-01-13", "같은기간둘"));
+check("same span both approved", (await approveFinal(sameA.data.id)).final.data?.status === "APPROVED" && (await approveFinal(sameB.data.id)).final.data?.status === "APPROVED");
+const sameLeave = await api(employee.cookie, "GET", "/api/erp/leave");
+const sameCalendar = dateCounts((await api(employee.cookie, "GET", "/api/erp/calendar?month=2027-01")).data?.leaveDates ?? []);
+check(
+  "two documents for the same days count once",
+  sameLeave.data?.used === beforeOverlap.data.used + 8
+    && ["2027-01-11", "2027-01-12", "2027-01-13"].every((date) => sameCalendar[date] === 1),
+  `used ${sameLeave.data?.used}`,
+);
+
+const friMon = await api(employee.cookie, "POST", "/api/erp/approvals", leaveBody(leaveKeys, randomUUID(), "2027-01-15", "2027-01-18", "금월주말"));
+const monTue = await api(employee.cookie, "POST", "/api/erp/approvals", leaveBody(leaveKeys, randomUUID(), "2027-01-18", "2027-01-19", "월화이음"));
+check("weekend span approved", (await approveFinal(friMon.data.id)).final.data?.status === "APPROVED" && (await approveFinal(monTue.data.id)).final.data?.status === "APPROVED");
+const weekendLeave = await api(employee.cookie, "GET", "/api/erp/leave");
+const weekendCalendar = dateCounts((await api(employee.cookie, "GET", "/api/erp/calendar?month=2027-01")).data?.leaveDates ?? []);
+check(
+  "a span with a weekend shares only the weekday",
+  weekendLeave.data?.used === beforeOverlap.data.used + 11
+    && weekendCalendar["2027-01-15"] === 1
+    && weekendCalendar["2027-01-18"] === 1
+    && weekendCalendar["2027-01-19"] === 1
+    && weekendCalendar["2027-01-16"] === undefined
+    && weekendCalendar["2027-01-17"] === undefined,
+  `used ${weekendLeave.data?.used}`,
+);
+
+const pendingOverlap = await api(employee.cookie, "POST", "/api/erp/approvals", leaveBody(leaveKeys, randomUUID(), "2027-01-19", "2027-01-20", "대기겹침"));
+const rejectedOverlap = await api(employee.cookie, "POST", "/api/erp/approvals", leaveBody(leaveKeys, randomUUID(), "2027-01-20", "2027-01-20", "반려겹침"));
+const withdrawnOverlap = await api(employee.cookie, "POST", "/api/erp/approvals", leaveBody(leaveKeys, randomUUID(), "2027-01-21", "2027-01-21", "회수겹침"));
+check("reject overlapping day", (await api(manager.cookie, "POST", `/api/erp/approvals/${rejectedOverlap.data.id}`, { action: "reject", comment: "반려" })).data?.status === "REJECTED");
+check("withdraw overlapping day", (await api(employee.cookie, "POST", `/api/erp/approvals/${withdrawnOverlap.data.id}`, { action: "withdraw" })).data?.status === "WITHDRAWN");
+const closedOverlap = await api(employee.cookie, "GET", "/api/erp/leave");
+const closedCalendar = (await api(employee.cookie, "GET", "/api/erp/calendar?month=2027-01")).data?.leaveDates ?? [];
+check(
+  "pending rejected and withdrawn dates stay out",
+  pendingOverlap.status === 200
+    && closedOverlap.data?.used === beforeOverlap.data.used + 11
+    && !closedCalendar.includes("2027-01-20")
+    && !closedCalendar.includes("2027-01-21"),
+  `used ${closedOverlap.data?.used}`,
+);
+
+const otherSpan = await api(other.cookie, "POST", "/api/erp/approvals", leaveBody(leaveKeys, randomUUID(), "2027-01-04", "2027-01-06", "다른직원겹침"));
+check("other employee span approved", (await approveFinal(otherSpan.data.id)).final.data?.status === "APPROVED");
+const employeeAfterOther = await api(employee.cookie, "GET", "/api/erp/leave");
+const otherAfter = await api(other.cookie, "GET", "/api/erp/leave");
+const managerJanuary = await page(manager.cookie, "/erp/calendar?month=2027-01&day=2027-01-04");
+const employeeJanuary = dateCounts((await api(employee.cookie, "GET", "/api/erp/calendar?month=2027-01")).data?.leaveDates ?? []);
+const managerJanuaryDates = dateCounts((await api(manager.cookie, "GET", "/api/erp/calendar?month=2027-01")).data?.leaveDates ?? []);
+check(
+  "another employee is counted separately and shown once",
+  employeeAfterOther.data?.used === beforeOverlap.data.used + 11
+    && otherAfter.data?.used === 3
+    && otherAfter.data?.staffId === staff["leave-other"].id
+    && employeeJanuary["2027-01-04"] === 1
+    && managerJanuaryDates["2027-01-04"] === 2
+    && managerJanuary.text.includes("연차이하 · 휴가")
+    && managerJanuary.text.includes("다른사원 · 휴가")
+    && !otherAfter.data.uses.some((row) => row.reason === "월수겹침"),
+  `employee ${employeeAfterOther.data?.used} other ${otherAfter.data?.used} manager ${managerJanuaryDates["2027-01-04"]}`,
+);
+
+const originalDoc = await pool.query(`SELECT "values", "fields", "status" FROM "ApprovalDocument" WHERE "id" = $1`, [filed.data.id]);
+const originalStart = originalDoc.rows[0].fields.find((field) => field.label === "시작일")?.key;
+const originalActions = await pool.query(`SELECT count(*)::int AS n FROM "ApprovalAction" WHERE "documentId" = $1`, [filed.data.id]);
+check(
+  "the earlier approved document and its history stay",
+  originalDoc.rows[0].status === "APPROVED"
+    && originalDoc.rows[0].values._weekdays === "5"
+    && originalDoc.rows[0].values[originalStart] === "2026-12-14"
+    && originalActions.rows[0].n === 2,
+);
+
+const finalLeave = await api(employee.cookie, "GET", "/api/erp/leave");
+const listed = (finalLeave.data?.uses ?? []).reduce((sum, row) => sum + row.days, 0);
+const warningPage = await page(employee.cookie, "/erp/approvals?date=2027-01-20");
+check(
+  "leave page and filing warning share the counted balance",
+  listed > finalLeave.data.used
+    && warningPage.text.includes(`잔여 연차 ${finalLeave.data.remaining}일, 신청 1일(평일). 부족해도 상신할 수 있습니다.`)
+    && warningPage.text.includes("부족해도 상신할 수 있습니다."),
+  `listed ${listed} used ${finalLeave.data?.used} remaining ${finalLeave.data?.remaining}`,
+);
+
 const leavePage = await page(employee.cookie, "/erp/leave");
 check(
   "leave page lists own usage and a new tab",
@@ -393,6 +527,8 @@ check(
     && leavePage.text.includes("사용")
     && leavePage.text.includes("잔여")
     && leavePage.text.includes("평일다섯검수")
+    && leavePage.text.includes("월수겹침")
+    && leavePage.text.includes("겹치는 평일은 사용 합계에서 한 번만 셉니다.")
     && leavePage.text.includes(`href="/erp/approvals/list/${filed.data.id}"`)
     && leavePage.text.includes('target="_blank"')
     && leavePage.text.includes("입사일 기준 1개월당 1개가 생성됩니다."),
