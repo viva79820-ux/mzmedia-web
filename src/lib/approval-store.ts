@@ -3,6 +3,7 @@ import "server-only";
 import type { Prisma, StaffRole } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import {
+  accruedLeave,
   actionLabel,
   canReadDocument,
   cleanDocumentBody,
@@ -13,6 +14,7 @@ import {
   firstQuery,
   isClientToken,
   isDocumentId,
+  leaveSpanFromSnapshot,
   leaveWeekdays,
   listFilter,
   parseSteps,
@@ -45,7 +47,7 @@ export function isMissingApprovalTable(error: unknown) {
 
 type Viewer = { id: string; name: string; role: StaffRole };
 
-const staffPick = { id: true, name: true, role: true, active: true } as const;
+const staffPick = { id: true, name: true, role: true, active: true, title: true } as const;
 
 function fail(message: string, status: number): never {
   throw new ApprovalError(message, status);
@@ -83,19 +85,100 @@ function lineReady(
   });
 }
 
+const leaveDocPick = {
+  id: true,
+  number: true,
+  status: true,
+  formKey: true,
+  fields: true,
+  values: true,
+  submitterId: true,
+  steps: { select: { kind: true, staffId: true, role: true } },
+} as const;
+
+export async function loadOwnLeave(viewer: { id: string; name: string }) {
+  const [staff, docs] = await Promise.all([
+    prisma.staff.findUnique({ where: { id: viewer.id }, select: { name: true, title: true, hireDate: true } }),
+    prisma.approvalDocument.findMany({
+      where: { submitterId: viewer.id, status: "APPROVED", formKey: "leave" },
+      select: leaveDocPick,
+      orderBy: [{ submittedAt: "desc" }, { number: "desc" }],
+    }),
+  ]);
+  const uses = docs.flatMap((doc) => {
+    const span = leaveSpanFromSnapshot(doc);
+    if (!span) return [];
+    return [{ id: doc.id, number: doc.number, start: span.start, end: span.end, days: span.days, reason: span.reason }];
+  });
+  const used = uses.reduce((sum, row) => sum + row.days, 0);
+  const accrued = accruedLeave(staff?.hireDate ?? "", seoulToday());
+  return {
+    name: staff?.name ?? viewer.name,
+    title: staff?.title ?? "",
+    hireDate: staff?.hireDate ?? "",
+    accrued,
+    used,
+    remaining: accrued === null ? null : accrued - used,
+    uses,
+  };
+}
+
+export async function approvedLeaveMarks(
+  viewer: { id: string; role: string },
+  people: { id: string; name: string }[],
+  month: string,
+) {
+  if (people.length === 0) return [];
+  const names = new Map(people.map((person) => [person.id, person.name]));
+  const docs = await prisma.approvalDocument.findMany({
+    where: { status: "APPROVED", formKey: "leave", submitterId: { in: people.map((person) => person.id) } },
+    select: leaveDocPick,
+  });
+  const start = `${month}-01`;
+  const end = `${month}-31`;
+  const marks: {
+    id: string;
+    staffId: string;
+    name: string;
+    workDate: string;
+    reason: string;
+    documentId: string | null;
+  }[] = [];
+  for (const doc of docs) {
+    const span = leaveSpanFromSnapshot(doc);
+    if (!span) continue;
+    const readable = canReadDocument(viewer, doc);
+    for (const workDate of span.dates) {
+      if (workDate < start || workDate > end) continue;
+      marks.push({
+        id: `${doc.id}:${workDate}`,
+        staffId: doc.submitterId,
+        name: names.get(doc.submitterId) ?? "직원",
+        workDate,
+        reason: readable ? span.reason : "",
+        documentId: readable ? doc.id : null,
+      });
+    }
+  }
+  return marks.sort((a, b) => a.name.localeCompare(b.name, "ko") || a.workDate.localeCompare(b.workDate));
+}
+
 export async function loadComposer(viewer: Viewer) {
-  const [forms, roles] = await Promise.all([
+  const [forms, roles, leave] = await Promise.all([
     prisma.approvalForm.findMany({
       where: { active: true },
       include: { steps: { orderBy: { order: "asc" }, include: { staff: { select: { name: true, active: true, role: true } } } } },
       orderBy: [{ builtin: "desc" }, { name: "asc" }],
     }),
     prisma.staff.findMany({ where: { active: true, role: { in: ["SUPER_ADMIN", "MANAGER"] } }, select: { role: true } }),
+    loadOwnLeave(viewer),
   ]);
   const activeRoles = new Set(roles.map((row) => row.role));
   return {
     owner: viewer.role === "SUPER_ADMIN",
-    staffName: viewer.name,
+    staffName: leave.name,
+    staffTitle: leave.title,
+    balance: { accrued: leave.accrued, used: leave.used, remaining: leave.remaining },
     forms: forms
       .filter((form) => lineReady(form.steps, activeRoles))
       .map((form) => ({
@@ -142,7 +225,11 @@ export async function submitApproval(viewer: Viewer, body: Record<string, unknow
       if (!lineReady(form.steps, new Set(roles.map((row) => row.role)))) {
         fail("유효한 결재선이 있는 양식만 상신할 수 있습니다.", 400);
       }
-      const values = readSubmission(fields, body.values, live.name);
+      const rank = live.title.trim();
+      if (form.key === "leave" && fields.some((field) => field.label === "직급") && !rank) {
+        fail("직급이 등록되어 있지 않습니다.", 400);
+      }
+      const values = readSubmission(fields, body.values, live.name, form.key === "leave" ? { 직급: rank } : {});
       if (typeof values === "string") fail(values, 400);
       const days = leaveWeekdays(form.key, fields, values);
       if (form.key === "leave" && fields.some((field) => field.label === "시작일" || field.label === "종료일")) {
@@ -282,7 +369,9 @@ export async function loadDetail(viewer: Viewer, id: string) {
     : doc.formKey === "handoff"
       ? "최종 승인은 문서만 승인으로 둡니다. 업무는 자동으로 옮기지 않습니다."
       : doc.formKey === "leave"
-        ? "최종 승인은 문서에 남습니다. 연차 차감과 달력 표시는 연결하지 않습니다."
+        ? doc.status === "APPROVED"
+          ? "최종 승인된 평일이 사용 연차와 근태 달력에 반영됩니다. 반차는 없습니다."
+          : "최종 승인 후에만 사용 연차와 달력에 반영됩니다. 반려·회수는 반영하지 않습니다."
         : "";
   return {
     id: doc.id,
@@ -332,7 +421,6 @@ export async function decideApproval(viewer: Viewer, id: string, action: Decisio
       currentStepAllows: Boolean(current && stepAllows(live, current)),
     });
     if ("error" in next) fail(next.error, next.http);
-    // shortcut: 휴가 최종 승인도 문서 상태만 바꾼다. 연차 차감과 달력 표시는 다음 작업에서 연결한다.
     const claimed = await tx.approvalDocument.updateMany({
       where: { id, status: "PENDING", currentStep: doc.currentStep },
       data: {

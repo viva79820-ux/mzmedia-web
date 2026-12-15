@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SCHEDULES, WAIVER_START, formatHours, monthCells, seoulDate, shiftMonth } from "@/lib/erp-attendance-calc";
 import { readCalendar } from "@/lib/erp-attendance";
+import { pageAllowed } from "@/lib/erp-access";
 import { requireErpStaff } from "@/lib/erp-read";
 import styles from "../erp.module.css";
 import {
@@ -56,6 +57,7 @@ export default async function CalendarPage({
   const day = typeof query.day === "string" && query.day.startsWith(`${month}-`) ? query.day : "";
   const selected = day ? data.entries.filter((entry) => entry.workDate === day) : [];
   const owner = staff.role === "SUPER_ADMIN";
+  const canAskLeave = !owner && await pageAllowed(staff.role, "/erp/approvals");
   const years = [Number(year) - 1, Number(year), Number(year) + 1];
 
   return (
@@ -74,7 +76,7 @@ export default async function CalendarPage({
               <strong>{data.self.name}{data.self.title ? ` · ${data.self.title}` : ""}</strong>
               <p className={styles.muted}>{data.self.email}</p>
               <p className={styles.muted}>{data.self.scheduleLabel}</p>
-              <p>오늘 상태 <span className={`${styles.badge} ${data.self.status === "로그인" ? styles.badgeIn : styles.badgeOut}`}>{data.self.status}</span>
+              <p>오늘 상태 <span className={`${styles.badge} ${data.self.status === "로그인" ? styles.badgeIn : data.self.status === "휴가" ? styles.badgeLeave : styles.badgeOut}`}>{data.self.status}</span>
                 {data.self.openWorkDate && data.self.openWorkDate !== data.today ? ` · ${data.self.openWorkDate} 미퇴근` : ""}
               </p>
             </div>
@@ -109,7 +111,10 @@ export default async function CalendarPage({
           <div className={styles.monthGrid}>
             {monthCells(month).map((cell, index) => {
               if (!cell.date) return <div key={`pad-${index}`} className={styles.dayPad} />;
-              const lines = data.entries.filter((entry) => entry.workDate === cell.date);
+              const lines = [
+                ...data.entries.filter((entry) => entry.workDate === cell.date).map((entry) => ({ key: entry.id, text: entry.line })),
+                ...data.leaves.filter((mark) => mark.workDate === cell.date).map((mark) => ({ key: mark.id, text: `${mark.name} · 휴가` })),
+              ];
               const shown = lines.slice(0, 3);
               return (
                 <Link
@@ -120,7 +125,7 @@ export default async function CalendarPage({
                   aria-label={`${cell.day}일`}
                 >
                   <span className={styles.dayNum}>{cell.day}</span>
-                  {shown.map((entry) => <span key={entry.id} className={styles.line}>{entry.line}</span>)}
+                  {shown.map((entry) => <span key={entry.key} className={styles.line}>{entry.text}</span>)}
                   {lines.length > shown.length && <span className={styles.more}>… {lines.length - shown.length}줄</span>}
                 </Link>
               );
@@ -130,8 +135,19 @@ export default async function CalendarPage({
         <p className={styles.caption}>이 달 완료 합계 {formatHours(data.completedMinutes)}시간. 미퇴근은 합계에서 뺍니다.</p>
       </article>
       {day && (
-        <DayDialog closeHref={closeHref} title={`${Number(mon)}월 ${Number(day.slice(-2))}일`}>
-          {selected.length === 0 && <p className={styles.muted}>기록 없음</p>}
+        <DayDialog
+          closeHref={closeHref}
+          title={`${Number(mon)}월 ${Number(day.slice(-2))}일`}
+          leaveHref={canAskLeave ? `/erp/approvals?date=${day}` : undefined}
+        >
+          {selected.length === 0 && data.leaves.every((mark) => mark.workDate !== day) && <p className={styles.muted}>기록 없음</p>}
+          {data.leaves.filter((mark) => mark.workDate === day).map((mark) => (
+            <section key={mark.id} className={styles.personBlock}>
+              <p>{mark.name} · 휴가</p>
+              {mark.reason ? <p className={styles.muted}>사유 {mark.reason}</p> : null}
+              {mark.documentId ? <Link href={`/erp/approvals/list/${mark.documentId}`}>결재 문서</Link> : null}
+            </section>
+          ))}
           {selected.map((entry) => {
             const mine = entry.staffId === staff.id;
             const part = entry.schedule === "AM" || entry.schedule === "PM";

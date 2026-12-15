@@ -79,9 +79,20 @@ export function PhotoForm({ photoUrl }: { photoUrl: string }) {
   );
 }
 
-export function DayDialog({ closeHref, title, children }: { closeHref: string; title: string; children: ReactNode }) {
+export function DayDialog({
+  closeHref,
+  title,
+  leaveHref,
+  children,
+}: {
+  closeHref: string;
+  title: string;
+  leaveHref?: string;
+  children: ReactNode;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const router = useRouter();
+  const [ask, setAsk] = useState(false);
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
@@ -90,8 +101,26 @@ export function DayDialog({ closeHref, title, children }: { closeHref: string; t
     <dialog ref={ref} className={styles.wide} onClose={() => router.push(closeHref)}>
       <div className={styles.dialogHead}>
         <h2>{title}</h2>
-        <a className={styles.button} href={closeHref}>닫기</a>
+        <div className={styles.dialogTools}>
+          {leaveHref ? (
+            <button
+              type="button"
+              className={styles.button}
+              aria-expanded={ask}
+              aria-label="휴가 신청 열기"
+              onClick={() => setAsk((open) => !open)}
+            >
+              +
+            </button>
+          ) : null}
+          <a className={styles.button} href={closeHref}>닫기</a>
+        </div>
       </div>
+      {leaveHref && ask ? (
+        <div className={styles.leaveAsk}>
+          <a className={`${styles.button} ${styles.primary}`} href={leaveHref}>휴가신청</a>
+        </div>
+      ) : null}
       <div className={styles.dialogBody}>{children}</div>
     </dialog>
   );

@@ -106,7 +106,7 @@ const PAGES: PageDef[] = [
   { key: "erp-work", label: "업무일정표", path: "/erp/work", api: ["/api/erp/tasks"], kind: "new", ready: true, menu: "erp", order: 30, defaults: ALL },
   { key: "erp-approvals", label: "결재", path: "/erp/approvals", api: ["/api/erp/approvals"], kind: "new", ready: true, menu: "erp", order: 40, defaults: ALL },
   { key: "erp-approval-list", label: "결재 리스트", path: "/erp/approvals/list", api: ["/api/erp/approvals/list"], kind: "new", ready: true, menu: "erp", order: 50, defaults: ALL },
-  { key: "erp-leave", label: "연차/휴가 기록", path: "/erp/leave", api: ["/api/erp/leave"], kind: "new", ready: false, menu: "erp", order: 60, defaults: ALL },
+  { key: "erp-leave", label: "연차/휴가", path: "/erp/leave", api: ["/api/erp/leave"], kind: "new", ready: true, menu: "erp", order: 60, defaults: ALL },
   { key: "erp-staff", label: "사원 목록", path: "/erp/staff", api: ["/api/erp/staff"], kind: "new", ready: true, menu: "erp", order: 70, defaults: OWNER_ONLY },
   { key: "erp-payroll", label: "월급 리스트", path: "/erp/payroll", api: ["/api/erp/payroll"], kind: "new", ready: false, menu: "erp", order: 80, defaults: OWNER_ONLY },
   { key: "erp-assistant", label: "검색 도우미", path: "/erp/assistant", api: ["/api/erp/assistant"], kind: "new", ready: false, menu: "erp", order: 90, defaults: ALL },
@@ -220,6 +220,10 @@ function checkRegistry() {
   }
   if (!forms?.ready || forms.menu || !forms.defaults.OWNER || forms.defaults.MANAGER || forms.defaults.STAFF) {
     throw new Error("approval forms must stay owner only and out of the menu");
+  }
+  const leave = PAGES.find((page) => page.key === "erp-leave");
+  if (!leave?.ready || leave.path !== "/erp/leave" || !leave.defaults.OWNER || !leave.defaults.MANAGER || !leave.defaults.STAFF) {
+    throw new Error("leave screen must be ready for every group");
   }
   for (const key of ["os-wages", "admin-wages", "os-staff"]) {
     const page = PAGES.find((item) => item.key === key);

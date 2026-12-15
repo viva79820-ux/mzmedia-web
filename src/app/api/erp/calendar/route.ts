@@ -48,6 +48,7 @@ export async function GET(request: Request) {
     completedMinutes: data.completedMinutes,
     names: data.people.map((person) => person.name),
     lines: data.entries.filter((entry) => entry.workDate.startsWith(month)).map((entry) => entry.line),
+    leaveDates: data.leaves.filter((mark) => mark.workDate.startsWith(month)).map((mark) => mark.workDate),
   });
 }
 

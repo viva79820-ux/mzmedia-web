@@ -14,18 +14,35 @@ type FormChoice = {
   steps: { order: number; label: string }[];
 };
 
+function dateSeed(form: FormChoice | undefined, date: string) {
+  if (!form || form.key !== "leave" || !date) return {};
+  const next: Record<string, string> = {};
+  for (const field of form.fields) {
+    if (field.label === "시작일" || field.label === "종료일") next[field.key] = date;
+  }
+  return next;
+}
+
 export function ApprovalComposer({
   owner,
   staffName,
+  staffTitle,
   forms,
+  initialDate,
+  balance,
 }: {
   owner: boolean;
   staffName: string;
+  staffTitle: string;
   forms: FormChoice[];
+  initialDate: string;
+  balance: { accrued: number | null; used: number; remaining: number | null };
 }) {
-  const [formId, setFormId] = useState(forms[0]?.id ?? "");
-  const [values, setValues] = useState<Record<string, string>>({});
-  const [body, setBody] = useState(forms[0]?.body ?? "");
+  const leaveForm = forms.find((item) => item.key === "leave");
+  const opened = initialDate && leaveForm ? leaveForm : forms[0];
+  const [formId, setFormId] = useState(opened?.id ?? "");
+  const [values, setValues] = useState<Record<string, string>>(() => dateSeed(opened, initialDate));
+  const [body, setBody] = useState(opened?.body ?? "");
   const [token] = useState(() => crypto.randomUUID());
   const [notice, setNotice] = useState("");
   const [done, setDone] = useState<{ id: string; number: string } | null>(null);
@@ -97,8 +114,8 @@ export function ApprovalComposer({
                 ) : (
                   <input
                     type={field.kind === "date" ? "date" : "text"}
-                    value={field.kind === "name" ? staffName : values[field.key] ?? ""}
-                    readOnly={field.kind === "name"}
+                    value={field.kind === "name" ? staffName : form.key === "leave" && field.label === "직급" ? staffTitle : values[field.key] ?? ""}
+                    readOnly={field.kind === "name" || (form.key === "leave" && field.label === "직급")}
                     required
                     onChange={(event) => setValues((current) => ({ ...current, [field.key]: event.target.value }))}
                   />
@@ -112,7 +129,11 @@ export function ApprovalComposer({
                 ? "시작일과 종료일을 고르면 평일 수를 셉니다. 반차는 없습니다."
                 : days < 1
                   ? "이 기간의 평일은 0일입니다. 평일이 없으면 상신할 수 없습니다."
-                  : `평일 ${days}일. 반차는 없습니다. 잔여 연차 비교와 달력 표시는 이 화면에서 하지 않습니다.`}
+                  : balance.accrued === null
+                    ? "입사일 확인이 필요합니다. 잔여를 계산하지 못했지만 상신은 할 수 있습니다. 반차는 없습니다."
+                    : balance.remaining !== null && balance.remaining < days
+                      ? `잔여 연차 ${balance.remaining}일, 신청 ${days}일(평일). 부족해도 상신할 수 있습니다. 반차는 없습니다.`
+                      : `평일 ${days}일. 잔여 ${balance.remaining}일. 반차는 없습니다.`}
             </p>
           ) : null}
           <label className={styles.field}>

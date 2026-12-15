@@ -19,6 +19,7 @@ import {
   workMath,
   type ScheduleKind,
 } from "@/lib/erp-attendance-calc";
+import { approvedLeaveMarks } from "@/lib/approval-store";
 import { isManagerPlus } from "@/lib/os";
 
 export type Result = { ok: true; message: string } | { ok: false; status: number; message: string };
@@ -174,12 +175,21 @@ export async function readCalendar(viewer: Viewer, month: string, now = new Date
   const own = entries.filter((entry) => entry.staffId === viewer.id);
   const open = own.find((entry) => entry.open) ?? null;
   const todayEntry = own.find((entry) => entry.workDate === today) ?? null;
+  let leaves: Awaited<ReturnType<typeof approvedLeaveMarks>> = [];
+  try {
+    leaves = await approvedLeaveMarks(viewer, people.map((person) => ({ id: person.id, name: person.name })), month);
+  } catch (error) {
+    const code = typeof error === "object" && error && "code" in error ? String(error.code) : "";
+    if (code !== "P2021" && code !== "P2022") throw error;
+  }
+  const leaveToday = leaves.some((mark) => mark.staffId === viewer.id && mark.workDate === today);
   return {
     team,
     month,
     today,
     people,
     entries,
+    leaves,
     completedMinutes: completedMinutes(entries.filter((entry) => entry.workDate.startsWith(month))),
     self: self && {
       name: self.name,
@@ -188,7 +198,7 @@ export async function readCalendar(viewer: Viewer, month: string, now = new Date
       photoUrl: self.photoUrl,
       schedule: self.workSchedule,
       scheduleLabel: `${SCHEDULES[self.workSchedule].label} ${SCHEDULES[self.workSchedule].start}–${SCHEDULES[self.workSchedule].end}`,
-      status: open ? "로그인" as const : "로그오프" as const,
+      status: open ? "로그인" as const : leaveToday && !todayEntry ? "휴가" as const : "로그오프" as const,
       openWorkDate: open?.workDate ?? null,
       canIn: !open && !todayEntry,
       canOut: Boolean(open),

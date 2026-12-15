@@ -64,20 +64,43 @@ export function seoulStamp(date: Date) {
   }).format(date);
 }
 
-export function weekdaysInclusive(start: string, end: string) {
+export function weekdayDates(start: string, end: string) {
   if (!isIsoDate(start) || !isIsoDate(end) || start > end) return null;
-  let count = 0;
+  const dates: string[] = [];
   const [year, month, day] = start.split("-").map(Number);
   const cursor = new Date(Date.UTC(year, month - 1, day));
-  const last = end;
   for (let guard = 0; guard < 370; guard += 1) {
     const iso = cursor.toISOString().slice(0, 10);
-    if (iso > last) return count;
+    if (iso > end) return dates;
     const dow = cursor.getUTCDay();
-    if (dow !== 0 && dow !== 6) count += 1;
+    if (dow !== 0 && dow !== 6) dates.push(iso);
     cursor.setUTCDate(cursor.getUTCDate() + 1);
   }
   return null;
+}
+
+export function weekdaysInclusive(start: string, end: string) {
+  const dates = weekdayDates(start, end);
+  return dates ? dates.length : null;
+}
+
+export function accruedLeave(hireDate: string, today: string) {
+  if (!hireDate.trim()) return null;
+  if (!isIsoDate(hireDate) || !isIsoDate(today)) return null;
+  if (hireDate > today) return 0;
+  const [hireYear, hireMonth, hireDay] = hireDate.split("-").map(Number);
+  let count = 0;
+  for (let step = 1; step < 2400; step += 1) {
+    const index = hireMonth - 1 + step;
+    const year = hireYear + Math.floor(index / 12);
+    const month = (index % 12) + 1;
+    const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const day = Math.min(hireDay, last);
+    const iso = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    if (iso > today) return count;
+    count += 1;
+  }
+  return count;
 }
 
 export function fieldsFromLabels(labels: string[]): FieldDef[] | string {
@@ -212,13 +235,39 @@ export function leaveWeekdays(formKey: string, fields: FieldDef[], values: Recor
   return weekdaysInclusive(start, end);
 }
 
-export function readSubmission(fields: FieldDef[], input: unknown, staffName: string): Record<string, string> | string {
+function stringRecord(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const record: Record<string, string> = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (typeof item === "string") record[key] = item;
+  }
+  return record;
+}
+
+export function leaveSpanFromSnapshot(doc: { status: string; formKey: string; fields: unknown; values: unknown }) {
+  if (doc.status !== "APPROVED" || doc.formKey !== "leave") return null;
+  const fields = readFields(doc.fields);
+  const values = stringRecord(doc.values);
+  const start = fieldValue(fields, values, "시작일");
+  const end = fieldValue(fields, values, "종료일");
+  const dates = weekdayDates(start, end);
+  if (!dates || dates.length < 1) return null;
+  return { start, end, days: dates.length, dates, reason: fieldValue(fields, values, "사유") };
+}
+
+export function readSubmission(
+  fields: FieldDef[],
+  input: unknown,
+  staffName: string,
+  locked: Record<string, string> = {},
+): Record<string, string> | string {
   if (!input || typeof input !== "object") return "입력 항목을 확인해 주세요.";
   const source = input as Record<string, unknown>;
   const values: Record<string, string> = {};
   for (const field of fields) {
     const picked = source[field.key];
-    const raw = field.kind === "name" ? staffName.trim() : typeof picked === "string" ? picked.trim() : "";
+    const forced = locked[field.label];
+    const raw = field.kind === "name" ? staffName.trim() : typeof forced === "string" ? forced : typeof picked === "string" ? picked.trim() : "";
     if (!raw) return `${field.label} 항목이 비어 있습니다.`;
     if (raw.length > 2000) return `${field.label} 항목이 너무 깁니다.`;
     if (field.kind === "date" && !isIsoDate(raw)) return `${field.label} 날짜를 확인해 주세요.`;
@@ -356,4 +405,39 @@ export function checkApprovalRules() {
   if (filter.year !== 2026 || filter.month !== 12 || filter.day !== null) throw new Error("month filter");
   const names = BUILTIN_FORMS.map((form) => form.name).join();
   if (names !== "휴가신청서,사직서,업무 인수인계서") throw new Error("builtin names");
+  const week = weekdayDates("2026-12-14", "2026-12-18");
+  const skipped = weekdayDates("2026-12-19", "2026-12-21");
+  if (!week || week.length !== 5 || week[0] !== "2026-12-14" || week[4] !== "2026-12-18") throw new Error("five weekdays");
+  if (!skipped || skipped.join() !== "2026-12-21") throw new Error("weekend skip");
+  if (accruedLeave("2026-01-15", "2026-04-14") !== 2 || accruedLeave("2026-01-15", "2026-04-15") !== 3) {
+    throw new Error("monthly accrual");
+  }
+  if (accruedLeave("2026-01-31", "2026-02-27") !== 0 || accruedLeave("2026-01-31", "2026-02-28") !== 1) {
+    throw new Error("month end accrual");
+  }
+  if (accruedLeave("2024-01-31", "2024-02-28") !== 0 || accruedLeave("2024-01-31", "2024-02-29") !== 1) {
+    throw new Error("leap month end");
+  }
+  if (accruedLeave("", "2026-04-15") !== null || accruedLeave("2026-04-15", "2026-04-14") !== 0) {
+    throw new Error("missing or future hire date");
+  }
+  const leaveFields = fieldsFromLabels(["신청자", "직급", "시작일", "종료일", "사유"]);
+  if (!Array.isArray(leaveFields)) throw new Error("leave fields");
+  const forged = readSubmission(
+    leaveFields,
+    { f0: "다른사람", f1: "위조직급", f2: "2026-12-14", f3: "2026-12-18", f4: "개인 사유" },
+    "이하은",
+    { 직급: "디자이너" },
+  );
+  if (typeof forged === "string" || forged.f0 !== "이하은" || forged.f1 !== "디자이너") throw new Error("leave identity");
+  const snapshot = { formKey: "leave", fields: leaveFields, values: { ...forged, _weekdays: "5" } };
+  if (leaveSpanFromSnapshot({ ...snapshot, status: "PENDING" })) throw new Error("pending leave counted");
+  if (leaveSpanFromSnapshot({ ...snapshot, status: "REJECTED" })) throw new Error("rejected leave counted");
+  if (leaveSpanFromSnapshot({ ...snapshot, status: "WITHDRAWN" })) throw new Error("withdrawn leave counted");
+  if (leaveSpanFromSnapshot({ ...snapshot, status: "APPROVED", formKey: "resign" })) throw new Error("resign counted");
+  if (leaveSpanFromSnapshot({ ...snapshot, status: "APPROVED", formKey: "handoff" })) throw new Error("handoff counted");
+  const approvedSpan = leaveSpanFromSnapshot({ ...snapshot, status: "APPROVED" });
+  if (!approvedSpan || approvedSpan.days !== 5 || approvedSpan.dates.join() !== week.join() || approvedSpan.reason !== "개인 사유") {
+    throw new Error("approved snapshot");
+  }
 }

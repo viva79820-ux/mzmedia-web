@@ -1,0 +1,65 @@
+import Link from "next/link";
+import { isMissingApprovalTable, loadOwnLeave } from "@/lib/approval-store";
+import { requireErpStaff } from "@/lib/erp-read";
+import styles from "../erp.module.css";
+
+export const dynamic = "force-dynamic";
+
+function countText(value: number | null) {
+  return value === null ? "확인 필요" : String(value);
+}
+
+export default async function LeavePage() {
+  const staff = await requireErpStaff("/erp/leave");
+  const data = await loadOwnLeave(staff).catch((error: unknown) => {
+    if (isMissingApprovalTable(error)) return null;
+    throw error;
+  });
+  if (!data) {
+    return (
+      <section className={`${styles.card} ${styles.padded}`}>
+        <h1>연차/휴가</h1>
+        <p>결재 저장소를 아직 적용하지 않았습니다.</p>
+      </section>
+    );
+  }
+  return (
+    <>
+      <div className={styles.heading}>
+        <div>
+          <h1>연차/휴가</h1>
+          <p>{data.name} 본인{data.hireDate ? ` · 입사 ${data.hireDate}` : " · 입사일 확인이 필요합니다"}</p>
+        </div>
+      </div>
+      <div className={styles.stats}>
+        <article className={`${styles.card} ${styles.stat}`}><span>발생</span><strong>{countText(data.accrued)}</strong></article>
+        <article className={`${styles.card} ${styles.stat}`}><span>사용</span><strong>{data.used}</strong></article>
+        <article className={`${styles.card} ${styles.stat}`}><span>잔여</span><strong>{countText(data.remaining)}</strong></article>
+      </div>
+      <p className={styles.caption}>입사일 기준 1개월당 1개가 생성됩니다.</p>
+      <article className={styles.card}>
+        {data.uses.length === 0 ? <p className={styles.empty}>최종 승인된 휴가가 없습니다.</p> : (
+          <div className={styles.scroll}>
+            <table className={styles.table}>
+              <thead>
+                <tr><th>날짜</th><th>일수</th><th>사유</th><th>문서</th></tr>
+              </thead>
+              <tbody>
+                {data.uses.map((row) => (
+                  <tr key={row.id}>
+                    <td>{row.start} ~ {row.end}</td>
+                    <td>{row.days}</td>
+                    <td>{row.reason}</td>
+                    <td>
+                      <Link href={`/erp/approvals/list/${row.id}`} target="_blank" rel="noopener noreferrer">상세보기</Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </article>
+    </>
+  );
+}
