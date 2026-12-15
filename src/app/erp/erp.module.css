@@ -343,3 +343,10 @@ button.calDay { width: 100%; font: inherit; color: inherit; cursor: pointer; }
 .staffPick { justify-content: flex-start; margin-top: 12px; }
 .issueLink { display: block; padding: 8px 10px; border: 1px solid var(--erp-line); border-radius: 8px; }
 .issueLink:hover { background: var(--erp-soft); }
+.formGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.line { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--erp-line); border-radius: 8px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.editor { min-height: 140px; }
+@media (max-width: 700px) {
+  .formGrid { grid-template-columns: minmax(0, 1fr); }
+}
