@@ -363,6 +363,9 @@ model Staff {
   attendanceWaivers AttendanceWaiver[]
   correctionRequests AttendanceCorrection[] @relation("CorrectionRequester")
   correctionDecisions AttendanceCorrection[] @relation("CorrectionProcessor")
+  approvalFormSteps ApprovalFormStep[]
+  submittedApprovals ApprovalDocument[] @relation("ApprovalSubmitter")
+  approvalActions  ApprovalAction[]
 
   @@index([role, active])
 }
@@ -1097,6 +1100,95 @@ model WorkTemplateTag {
   tag        WorkTag      @relation(fields: [tagId], references: [id], onDelete: Restrict)
 
   @@id([templateId, tagId])
+}
+
+// 결재 양식. 이미 상신된 문서는 이 행을 다시 읽지 않고 그때의 스냅샷을 쓴다.
+model ApprovalForm {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  name      String   @unique
+  body      String   @default("")
+  fields    Json
+  active    Boolean  @default(true)
+  builtin   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  steps ApprovalFormStep[]
+}
+
+model ApprovalFormStep {
+  id      String  @id @default(cuid())
+  formId  String
+  form    ApprovalForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+  order   Int
+  kind    String
+  staffId String?
+  staff   Staff?  @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  role    String?
+
+  @@unique([formId, order])
+}
+
+model ApprovalDocument {
+  id          String    @id @default(cuid())
+  number      String    @unique
+  formKey     String
+  formName    String
+  title       String
+  submitterId String
+  submitter   Staff     @relation("ApprovalSubmitter", fields: [submitterId], references: [id], onDelete: Restrict)
+  fields      Json
+  values      Json
+  body        String    @default("")
+  status      String
+  currentStep Int
+  submittedAt DateTime  @default(now())
+  closedAt    DateTime?
+  clientToken String
+
+  steps   ApprovalDocumentStep[]
+  actions ApprovalAction[]
+
+  @@unique([submitterId, clientToken])
+  @@index([submitterId, submittedAt])
+  @@index([formKey, submittedAt])
+  @@index([submittedAt])
+}
+
+model ApprovalDocumentStep {
+  id         String  @id @default(cuid())
+  documentId String
+  document   ApprovalDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  order      Int
+  kind       String
+  staffId    String?
+  role       String?
+  label      String
+
+  @@unique([documentId, order])
+  @@index([staffId])
+  @@index([role])
+}
+
+model ApprovalAction {
+  id         String   @id @default(cuid())
+  documentId String
+  document   ApprovalDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  stepOrder  Int
+  actorId    String
+  actor      Staff    @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  action     String
+  comment    String   @default("")
+  createdAt  DateTime @default(now())
+
+  @@index([documentId, createdAt])
+}
+
+// 연도별 문서번호. 상신 트랜잭션 안에서만 증가한다.
+model ApprovalNumber {
+  year Int @id
+  next Int
 }
 
 // 행이 없으면 코드의 페이지 기본값을 쓴다. 역할 저장값은 바꾸지 않는다.
