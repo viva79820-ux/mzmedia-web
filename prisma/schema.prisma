@@ -298,6 +298,23 @@ enum NotificationKind {
   GENERAL
 }
 
+enum WorkSchedule {
+  FULL
+  AM
+  PM
+}
+
+enum AttendanceCorrectionKind {
+  DIRECT
+  REQUEST
+}
+
+enum AttendanceCorrectionStatus {
+  PENDING
+  APPLIED
+  REJECTED
+}
+
 model Staff {
   id           String     @id @default(cuid())
   username     String     @unique
@@ -306,10 +323,15 @@ model Staff {
   email        String     @default("")
   phone        String     @default("")
   role         StaffRole  @default(EMPLOYEE)
-  active       Boolean    @default(true)
-  department   String     @default("")
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  active       Boolean      @default(true)
+  department   String       @default("")
+  title        String       @default("")
+  hireDate     String       @default("")
+  photoUrl     String       @default("")
+  hourlyWage   Int?
+  workSchedule WorkSchedule @default(FULL)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
 
   ownedLeads       Lead[]            @relation("LeadOwner")
   leadActivities   LeadActivity[]
@@ -337,8 +359,65 @@ model Staff {
   customersAsPm    Customer[]        @relation("CustomerPm")
   workLogs         WorkLog[]
   workTemplates    WorkTemplate[]
+  attendanceDays   AttendanceDay[]
+  attendanceWaivers AttendanceWaiver[]
+  correctionRequests AttendanceCorrection[] @relation("CorrectionRequester")
+  correctionDecisions AttendanceCorrection[] @relation("CorrectionProcessor")
 
   @@index([role, active])
+}
+
+model AttendanceDay {
+  id            String    @id @default(cuid())
+  staffId       String
+  staff         Staff     @relation(fields: [staffId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  workDate      String
+  clockInAt     DateTime
+  clockOutAt    DateTime?
+  breakStart    String    @default("")
+  breakEnd      String    @default("")
+  breakOverride Int?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  corrections   AttendanceCorrection[]
+
+  @@unique([staffId, workDate])
+  @@index([workDate])
+  @@index([staffId, clockOutAt])
+}
+
+model AttendanceCorrection {
+  id            String                     @id @default(cuid())
+  dayId         String
+  day           AttendanceDay              @relation(fields: [dayId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  kind          AttendanceCorrectionKind
+  status        AttendanceCorrectionStatus
+  beforeIn      DateTime
+  beforeOut     DateTime?
+  beforeBreak   Int?
+  afterIn       DateTime
+  afterOut      DateTime?
+  afterBreak    Int?
+  setsBreak     Boolean                    @default(false)
+  requestedById String
+  requestedBy   Staff                      @relation("CorrectionRequester", fields: [requestedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  processedById String?
+  processedBy   Staff?                     @relation("CorrectionProcessor", fields: [processedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  processedAt   DateTime?
+  createdAt     DateTime                   @default(now())
+
+  @@index([dayId, status])
+}
+
+model AttendanceWaiver {
+  id          String    @id @default(cuid())
+  staffId     String
+  staff       Staff     @relation(fields: [staffId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  workDate    String
+  requestedAt DateTime
+  withdrawnAt DateTime?
+
+  @@unique([staffId, workDate])
 }
 
 model WorkSlot {
