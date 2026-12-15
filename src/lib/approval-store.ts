@@ -16,6 +16,9 @@ import {
   isDocumentId,
   countedLeaveDays,
   leaveSpanFromSnapshot,
+  leaveYearChoices,
+  leaveYearFacts,
+  selectedLeaveYear,
   leaveWeekdays,
   listFilter,
   parseSteps,
@@ -97,7 +100,7 @@ const leaveDocPick = {
   steps: { select: { kind: true, staffId: true, role: true } },
 } as const;
 
-export async function loadOwnLeave(viewer: { id: string; name: string }) {
+export async function loadOwnLeave(viewer: { id: string; name: string }, yearQuery?: string) {
   const [staff, docs] = await Promise.all([
     prisma.staff.findUnique({ where: { id: viewer.id }, select: { name: true, title: true, hireDate: true } }),
     prisma.approvalDocument.findMany({
@@ -111,16 +114,25 @@ export async function loadOwnLeave(viewer: { id: string; name: string }) {
     if (!span) return [];
     return [{ id: doc.id, number: doc.number, start: span.start, end: span.end, days: span.days, dates: span.dates, reason: span.reason }];
   });
+  const today = seoulToday();
+  const hireDate = staff?.hireDate ?? "";
+  const dates = uses.flatMap((row) => row.dates);
   const used = countedLeaveDays(uses.map((row) => ({ staffId: viewer.id, dates: row.dates })));
-  const accrued = accruedLeave(staff?.hireDate ?? "", seoulToday());
+  const accrued = accruedLeave(hireDate, today);
+  const summaryYear = selectedLeaveYear(yearQuery, today);
+  const years = leaveYearChoices(hireDate, dates, today);
+  if (!years.includes(summaryYear)) years.push(summaryYear);
+  years.sort((a, b) => a - b);
   return {
     name: staff?.name ?? viewer.name,
     title: staff?.title ?? "",
-    hireDate: staff?.hireDate ?? "",
+    hireDate,
     accrued,
     used,
     remaining: accrued === null ? null : accrued - used,
     uses: uses.map((row) => ({ id: row.id, number: row.number, start: row.start, end: row.end, days: row.days, reason: row.reason })),
+    years,
+    summary: leaveYearFacts(hireDate, summaryYear, today, dates, viewer.id),
   };
 }
 

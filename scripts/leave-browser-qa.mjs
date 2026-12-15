@@ -139,6 +139,41 @@ const shortText = await short.page.locator("body").innerText();
 check("mobile shortage warning allows the screen to open", shortText.includes("부족해도 상신할 수 있습니다.") && (await overflow(short.page)) === 0);
 await short.context.close();
 
+async function changeYear(page, year, asOf) {
+  await page.locator("select[name=year]").selectOption(year);
+  await page.getByRole("button", { name: "조회" }).click();
+  await page.waitForURL(new RegExp(`year=${year}`));
+  const text = await page.locator("body").innerText();
+  const labels = await page.locator("article span").allInnerTexts();
+  return { text, labels, overflow: await overflow(page), asOfShown: text.includes(`기준일 ${asOf}`) };
+}
+
+const otherWide = await openAs("leave-other", 1440);
+await otherWide.page.goto(`${base}/erp/leave`, { waitUntil: "networkidle" });
+const otherToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+const otherCurrent = await otherWide.page.locator("body").innerText();
+check(
+  "desktop year summary shows today and is not a stored settlement",
+  otherCurrent.includes(`기준일 ${otherToday}`) && otherCurrent.includes("저장된 확정본이 아닙니다.") && otherCurrent.includes("시작 잔여") && !otherCurrent.includes("평일다섯검수"),
+);
+const otherPast = await changeYear(otherWide.page, "2025", "2025-12-31");
+check(
+  "desktop year change shows 31 December",
+  otherPast.asOfShown && otherPast.overflow === 0 && otherPast.labels.includes("시작 잔여") && otherPast.labels.includes("기준일 잔여") && otherPast.text.includes("연말연초"),
+  `overflow ${otherPast.overflow}`,
+);
+await otherWide.context.close();
+
+const otherNarrow = await openAs("leave-other", 390);
+await otherNarrow.page.goto(`${base}/erp/leave?year=2026`, { waitUntil: "networkidle" });
+const narrowPast = await changeYear(otherNarrow.page, "2025", "2025-12-31");
+check(
+  "mobile year change shows 31 December",
+  narrowPast.asOfShown && narrowPast.overflow === 0 && narrowPast.text.includes("기준일 2025-12-31") && narrowPast.text.includes("저장된 확정본이 아닙니다."),
+  `overflow ${narrowPast.overflow}`,
+);
+await otherNarrow.context.close();
+
 await browser.close();
 check("no page script errors", errors.length === 0, errors.join(" | "));
 if (failures.length) {
