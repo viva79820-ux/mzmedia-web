@@ -24,6 +24,11 @@ import { isManagerPlus } from "@/lib/os";
 
 export type Result = { ok: true; message: string } | { ok: false; status: number; message: string };
 
+/** Clock-in stays off unless this server is explicitly switched to ERP. */
+export function erpAttendanceInput() {
+  return process.env.ERP_ATTENDANCE_SOURCE === "erp";
+}
+
 const fail = (status: number, message: string): Result => ({ ok: false, status, message });
 const done = (message: string): Result => ({ ok: true, message });
 

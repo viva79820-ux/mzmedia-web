@@ -4,6 +4,7 @@ import {
   clockOut,
   correctDay,
   decideCorrection,
+  erpAttendanceInput,
   readCalendar,
   recordBreak,
   requestCorrection,
@@ -35,17 +36,21 @@ function text(body: Record<string, unknown>, key: string) {
   return typeof body[key] === "string" ? body[key] : "";
 }
 
+const ATTENDANCE_WRITES = new Set(["in", "out", "break", "waiver", "withdraw", "request", "decide", "correct"]);
+
 export async function GET(request: Request) {
   const staff = await getSessionStaff();
   if (!staff) return message("직원 로그인이 필요합니다.", 401);
   const month = new URL(request.url).searchParams.get("month") ?? "";
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return message("월을 확인해 주세요.", 400);
   const data = await readCalendar(staff, month);
+  const monthHasAttendance = data.entries.some((entry) => entry.workDate.startsWith(month));
+  const linked = erpAttendanceInput() || monthHasAttendance;
   return NextResponse.json({
     ok: true,
     month: data.month,
     team: data.team,
-    completedMinutes: data.completedMinutes,
+    completedMinutes: linked ? data.completedMinutes : null,
     names: data.people.map((person) => person.name),
     lines: data.entries.filter((entry) => entry.workDate.startsWith(month)).map((entry) => entry.line),
     leaveDates: data.leaves.filter((mark) => mark.workDate.startsWith(month)).map((mark) => mark.workDate),
@@ -59,6 +64,9 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body) return message("내용을 확인해 주세요.", 400);
   const action = text(body, "action");
+  if (ATTENDANCE_WRITES.has(action) && !erpAttendanceInput()) {
+    return message("출퇴근 기록은 가치업에서 확인해 주세요.", 403);
+  }
 
   if (action === "in") return fromResult(await clockIn(staff.id));
   if (action === "out") return fromResult(await clockOut(staff.id));

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { SCHEDULES, WAIVER_START, formatHours, monthCells, seoulDate, shiftMonth } from "@/lib/erp-attendance-calc";
-import { readCalendar } from "@/lib/erp-attendance";
+import { erpAttendanceInput, readCalendar } from "@/lib/erp-attendance";
 import { pageAllowed } from "@/lib/erp-access";
 import { requireErpStaff } from "@/lib/erp-read";
 import styles from "../erp.module.css";
@@ -52,6 +52,11 @@ export default async function CalendarPage({
   const today = seoulDate();
   const month = monthOf(query, today);
   const data = await readCalendar(staff, month);
+  const attendanceInput = erpAttendanceInput();
+  const monthHasAttendance = data.entries.some((entry) => entry.workDate.startsWith(month));
+  const selfStatus = !data.self || attendanceInput || data.self.openWorkDate || data.self.todayEntry || data.self.status === "휴가"
+    ? data.self?.status ?? ""
+    : "미연동";
   const [year, mon] = month.split("-");
   const closeHref = `/erp/calendar?month=${month}`;
   const day = typeof query.day === "string" && query.day.startsWith(`${month}-`) ? query.day : "";
@@ -66,6 +71,7 @@ export default async function CalendarPage({
         <div>
           <h1>근태 달력</h1>
           <p>{year}년 {Number(mon)}월 · {data.team ? "전 직원" : "본인 근태"}</p>
+          {!attendanceInput && <p>출퇴근 기록은 가치업에서 확인해 주세요.</p>}
         </div>
       </div>
       {data.self && (
@@ -76,13 +82,13 @@ export default async function CalendarPage({
               <strong>{data.self.name}{data.self.title ? ` · ${data.self.title}` : ""}</strong>
               <p className={styles.muted}>{data.self.email}</p>
               <p className={styles.muted}>{data.self.scheduleLabel}</p>
-              <p>오늘 상태 <span className={`${styles.badge} ${data.self.status === "로그인" ? styles.badgeIn : data.self.status === "휴가" ? styles.badgeLeave : styles.badgeOut}`}>{data.self.status}</span>
+              <p>오늘 상태 <span className={`${styles.badge} ${selfStatus === "로그인" ? styles.badgeIn : selfStatus === "휴가" ? styles.badgeLeave : styles.badgeOut}`}>{selfStatus}</span>
                 {data.self.openWorkDate && data.self.openWorkDate !== data.today ? ` · ${data.self.openWorkDate} 미퇴근` : ""}
               </p>
             </div>
           </div>
           <div className={styles.stack}>
-            <ClockButtons canIn={data.self.canIn} canOut={data.self.canOut} />
+            {attendanceInput && <ClockButtons canIn={data.self.canIn} canOut={data.self.canOut} />}
             <PhotoForm photoUrl={data.self.photoUrl} />
           </div>
         </article>
@@ -132,7 +138,7 @@ export default async function CalendarPage({
             })}
           </div>
         </div>
-        <p className={styles.caption}>이 달 완료 합계 {formatHours(data.completedMinutes)}시간. 미퇴근은 합계에서 뺍니다.</p>
+        <p className={styles.caption}>{attendanceInput || monthHasAttendance ? `이 달 완료 합계 ${formatHours(data.completedMinutes)}시간. 미퇴근은 합계에서 뺍니다.` : "이 달 근로시간 미연동"}</p>
       </article>
       {day && (
         <DayDialog
@@ -140,7 +146,7 @@ export default async function CalendarPage({
           title={`${Number(mon)}월 ${Number(day.slice(-2))}일`}
           leaveHref={canAskLeave ? `/erp/approvals?date=${day}` : undefined}
         >
-          {selected.length === 0 && data.leaves.every((mark) => mark.workDate !== day) && <p className={styles.muted}>기록 없음</p>}
+          {selected.length === 0 && data.leaves.every((mark) => mark.workDate !== day) && <p className={styles.muted}>{attendanceInput ? "기록 없음" : "미연동"}</p>}
           {data.leaves.filter((mark) => mark.workDate === day).map((mark) => (
             <section key={mark.id} className={styles.personBlock}>
               <p>{mark.name} · 휴가</p>
@@ -157,12 +163,12 @@ export default async function CalendarPage({
                 <p className={styles.muted}>예정 {SCHEDULES[entry.schedule].start}–{SCHEDULES[entry.schedule].end} · {breakText(entry)} · 근로 {formatHours(entry.workMinutes)}시간</p>
                 {entry.open && <p className={styles.warning}>미퇴근 · 완료 합계에서 빠져 있습니다.</p>}
                 {entry.needsReview && <p className={styles.warning}>{entry.reviewReason}. 출퇴근 기록은 그대로 둡니다.</p>}
-                {owner && (
+                {attendanceInput && owner && (
                   <CorrectForm dayId={entry.id} start={entry.inValue} end={entry.outValue} breakMinutes={entry.breakMinutes} />
                 )}
-                {mine && !owner && <RequestForm dayId={entry.id} start={entry.inValue} end={entry.outValue} />}
-                {mine && part && <BreakForm dayId={entry.id} start={entry.breakStart} end={entry.breakEnd} />}
-                {mine && part && entry.open && entry.workDate >= WAIVER_START && entry.workDate === data.today && (
+                {attendanceInput && mine && !owner && <RequestForm dayId={entry.id} start={entry.inValue} end={entry.outValue} />}
+                {attendanceInput && mine && part && <BreakForm dayId={entry.id} start={entry.breakStart} end={entry.breakEnd} />}
+                {attendanceInput && mine && part && entry.open && entry.workDate >= WAIVER_START && entry.workDate === data.today && (
                   <WaiverButton workDate={entry.workDate} active={entry.waiverActive} requestedAt={entry.waiverAt} />
                 )}
                 {entry.corrections.length > 0 && (
@@ -170,7 +176,7 @@ export default async function CalendarPage({
                     {entry.corrections.map((correction) => (
                       <li key={correction.id}>
                         <span>{correction.summary}</span>
-                        {owner && correction.pending && <DecideButtons correctionId={correction.id} />}
+                        {attendanceInput && owner && correction.pending && <DecideButtons correctionId={correction.id} />}
                       </li>
                     ))}
                   </ul>
