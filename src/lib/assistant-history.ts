@@ -73,6 +73,14 @@ export async function loadOwnHistory(staffId: string, id: string): Promise<Assis
   return { ...row, kind: row.kind };
 }
 
+export async function deleteOwnHistory(staffId: string, id: string) {
+  if (!isHistoryId(id)) return false;
+  const result = await prisma.assistantHistory.deleteMany({
+    where: { id, ...ownerWhere(staffId) },
+  });
+  return result.count === 1;
+}
+
 export async function saveAssistantHistory(staffId: string, kind: AssistantRecordKind, at = new Date()) {
   const asked = seoulAsked(at);
   const row = await prisma.assistantHistory.create({

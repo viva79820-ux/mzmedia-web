@@ -439,20 +439,59 @@ button.calDay { width: 100%; font: inherit; color: inherit; cursor: pointer; }
 .askBoard { display: grid; grid-template-columns: 230px minmax(0, 1fr); min-height: 320px; }
 .askThreads { min-width: 0; border-right: 1px solid var(--erp-line); }
 .askThreads h2 { margin: 0; padding: 12px; font-size: 13px; }
-.askThreads button {
+.askRow {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid var(--erp-line);
+}
+.askOpen {
   display: grid;
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
   gap: 2px;
   text-align: left;
   border: 0;
-  border-bottom: 1px solid var(--erp-line);
   background: #fff;
   padding: 12px;
   color: inherit;
   font: inherit;
   cursor: pointer;
 }
-.askThreads button[aria-pressed="true"] { background: var(--erp-soft); }
+.askOpen[aria-pressed="true"] { background: var(--erp-soft); }
+.askMore { position: relative; flex: 0 0 auto; display: flex; align-items: center; }
+.askMore summary {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  list-style: none;
+  cursor: pointer;
+  border-radius: 6px;
+  color: var(--erp-muted);
+  font-size: 20px;
+  line-height: 1;
+}
+.askMore summary::-webkit-details-marker { display: none; }
+.askMore summary:focus-visible, .askMore button:focus-visible { outline: 2px solid var(--erp-blue); outline-offset: 2px; }
+.askMore button {
+  position: absolute;
+  top: calc(100% - 6px);
+  right: 6px;
+  z-index: 2;
+  min-width: 72px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--erp-line);
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 701px) {
+  .askRow:not(:hover):not(:focus-within) .askMore { opacity: 0; }
+}
 .askThreads small, .askEmpty { color: var(--erp-muted); }
 .askEmpty { margin: 0; padding: 0 12px 12px; }
 .askMain { display: grid; align-content: start; gap: 12px; min-width: 0; padding: 16px; }
