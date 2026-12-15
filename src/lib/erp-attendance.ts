@@ -15,6 +15,7 @@ import {
   isHm,
   seoulDate,
   seoulStamp,
+  WAIVER_START,
   workMath,
   type ScheduleKind,
 } from "@/lib/erp-attendance-calc";
@@ -260,6 +261,14 @@ export async function requestWaiver(staffId: string, workDate: string, at = new 
   const staff = await prisma.staff.findUnique({ where: { id: staffId }, select: { workSchedule: true } });
   if (!staff) return fail(404, "사원을 찾을 수 없습니다.");
   if (staff.workSchedule === "FULL") return fail(400, "풀타임 근무에는 휴게 미이용 요청을 두지 않습니다.");
+  if (workDate < WAIVER_START) return fail(400, "휴게 미이용은 2026-12-10부터 요청할 수 있습니다.");
+  if (seoulDate(at) !== workDate) return fail(400, "휴게 미이용은 그날 근무 중에만 요청할 수 있습니다.");
+  const day = await prisma.attendanceDay.findUnique({
+    where: { staffId_workDate: { staffId, workDate } },
+    select: { clockOutAt: true },
+  });
+  if (!day) return fail(400, "출근 중인 날에만 휴게 미이용을 요청할 수 있습니다.");
+  if (day.clockOutAt) return fail(400, "퇴근한 뒤에는 휴게 미이용을 새로 요청할 수 없습니다.");
   const existing = await prisma.attendanceWaiver.findUnique({
     where: { staffId_workDate: { staffId, workDate } },
   });
@@ -282,6 +291,14 @@ export async function requestWaiver(staffId: string, workDate: string, at = new 
 
 export async function withdrawWaiver(staffId: string, workDate: string, at = new Date()): Promise<Result> {
   if (!isDay(workDate)) return fail(400, "날짜를 확인해 주세요.");
+  if (workDate < WAIVER_START || seoulDate(at) !== workDate) {
+    return fail(400, "근무 중에만 휴게 미이용을 철회할 수 있습니다.");
+  }
+  const day = await prisma.attendanceDay.findUnique({
+    where: { staffId_workDate: { staffId, workDate } },
+    select: { clockOutAt: true },
+  });
+  if (!day || day.clockOutAt) return fail(400, "근무 중에만 휴게 미이용을 철회할 수 있습니다.");
   const existing = await prisma.attendanceWaiver.findUnique({
     where: { staffId_workDate: { staffId, workDate } },
   });

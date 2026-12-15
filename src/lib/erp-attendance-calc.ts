@@ -1,5 +1,9 @@
 // 근로기준법 제54조(2026-12-10): 휴게 미이용은 본인이 요청하고 그날 근로가 정확히 4시간일 때만 적용한다.
+// 4시간 판정은 출퇴근 원본 시각이다. 분 표기로 초가 잘려도 4시간을 넘으면 적용하지 않는다.
 // 쉬지 않은 시간은 빼지 않고, 휴게가 부족하면 확인만 한다.
+
+export const WAIVER_START = "2026-12-10";
+const EXACT_FOUR_MS = 4 * 60 * 60 * 1000;
 
 export type ScheduleKind = "FULL" | "AM" | "PM";
 
@@ -107,7 +111,12 @@ export function workMath(input: {
   const recorded = recordedBreakMinutes(spanStart, spanEnd, input.breakStart, input.breakEnd);
   const granted = input.schedule === "FULL" ? overlap(spanStart, spanEnd, 12 * 60, 13 * 60) : 0;
   const part = input.schedule === "AM" || input.schedule === "PM";
-  const waiverFits = part && input.waiverActive && span === 240 && recorded === 0;
+  const elapsedMs = input.clockOut ? input.clockOut.getTime() - input.clockIn.getTime() : 0;
+  const waiverFits = part
+    && input.waiverActive
+    && input.workDate >= WAIVER_START
+    && elapsedMs === EXACT_FOUR_MS
+    && recorded === 0;
   let breakMinutes = 0;
   let waiverApplied = false;
   if (input.breakOverride != null && !(waiverFits && input.breakOverride === 0)) {
@@ -223,6 +232,38 @@ export function assertAttendanceRules() {
   const recorded = sample("AM", "09:00", "13:30", { waiverActive: true, breakStart: "12:00", breakEnd: "12:20" });
   if (recorded.waiverApplied || recorded.breakMinutes !== 20 || recorded.workMinutes !== 250) {
     throw new Error("recorded break must not be topped up");
+  }
+  const earlyClocks = clocksOn("2026-12-09", "09:00", "13:00");
+  if (!earlyClocks?.clockOut) throw new Error("early sample");
+  const beforeLaw = workMath({
+    schedule: "AM",
+    clockIn: earlyClocks.clockIn,
+    clockOut: earlyClocks.clockOut,
+    now: earlyClocks.clockOut,
+    workDate: "2026-12-09",
+    breakStart: "",
+    breakEnd: "",
+    breakOverride: null,
+    waiverActive: true,
+  });
+  if (beforeLaw.waiverApplied || beforeLaw.workMinutes !== 240 || !beforeLaw.needsReview) {
+    throw new Error("a waiver before 2026-12-10 must not apply");
+  }
+  const clocks = clocksOn("2026-12-14", "09:00", "13:00");
+  if (!clocks?.clockOut) throw new Error("second sample");
+  const overSeconds = workMath({
+    schedule: "AM",
+    clockIn: clocks.clockIn,
+    clockOut: new Date(clocks.clockOut.getTime() + 30_000),
+    now: clocks.clockOut,
+    workDate: "2026-12-14",
+    breakStart: "",
+    breakEnd: "",
+    breakOverride: null,
+    waiverActive: true,
+  });
+  if (overSeconds.waiverApplied || overSeconds.spanMinutes !== 240 || !overSeconds.needsReview) {
+    throw new Error("seconds past 4h must not pass the minute display as an exact waiver");
   }
   const early = sample("FULL", "09:00", "12:30");
   if (early.breakMinutes !== 30 || early.workMinutes !== 180 || early.needsReview) {

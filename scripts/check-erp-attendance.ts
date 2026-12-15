@@ -136,35 +136,68 @@ async function main() {
     check(finalDay?.clockIn === "09:05", "approved time should show");
     check(finalDay?.corrections.some((item) => item.summary.includes("09:00") && item.summary.includes(owner.name)), "original value and actor should remain");
 
-    const amIn = await clockIn(employee.id, atSeoul("2026-12-08", "09:00"));
-    const amOut = await clockOut(employee.id, atSeoul("2026-12-08", "13:00"));
-    check(amIn.ok && amOut.ok, "morning clocks");
-    const amBare = await day(employee, employee.id, "2026-12-08");
-    check(amBare?.workMinutes === 240 && !amBare.waiverApplied && amBare.needsReview, "4h without a request stays flagged");
-    check((await requestWaiver(employee.id, "2026-12-08")).ok, "waiver");
-    const amWaived = await day(employee, employee.id, "2026-12-08");
-    check(amWaived?.waiverApplied && amWaived.workMinutes === 240 && !amWaived.needsReview, "morning 4h waiver");
-    check((await withdrawWaiver(employee.id, "2026-12-08")).ok, "withdraw");
-    const amWithdrawn = await day(employee, employee.id, "2026-12-08");
-    check(amWithdrawn && !amWithdrawn.waiverApplied && amWithdrawn.workMinutes === 240 && amWithdrawn.needsReview, "withdrawn waiver does not deduct");
+    check((await clockIn(employee.id, atSeoul("2026-12-09", "09:00"))).ok, "before-law in");
+    check(!(await requestWaiver(employee.id, "2026-12-09", atSeoul("2026-12-09", "10:00"))).ok, "waiver before 2026-12-10 is refused");
+    check((await clockOut(employee.id, atSeoul("2026-12-09", "13:00"))).ok, "before-law out");
+    await prisma.attendanceWaiver.create({
+      data: { staffId: employee.id, workDate: "2026-12-09", requestedAt: atSeoul("2026-12-09", "10:00") },
+    });
+    const beforeLaw = await day(employee, employee.id, "2026-12-09");
+    check(beforeLaw && !beforeLaw.waiverApplied && beforeLaw.workMinutes === 240 && beforeLaw.needsReview, "a stored waiver before the effective date stays off");
 
-    check((await requestWaiver(employee.id, "2026-12-09")).ok, "overtime waiver");
-    check((await clockIn(employee.id, atSeoul("2026-12-09", "09:00"))).ok, "over in");
-    check((await clockOut(employee.id, atSeoul("2026-12-09", "13:30"))).ok, "over out");
-    const over = await day(employee, employee.id, "2026-12-09");
+    check((await clockIn(employee.id, atSeoul("2026-12-10", "09:00"))).ok, "morning in");
+    check(!(await requestWaiver(employee.id, "2026-12-10", atSeoul("2026-12-11", "10:00"))).ok, "waiver time must be the same work day");
+    check((await requestWaiver(employee.id, "2026-12-10", atSeoul("2026-12-10", "10:00"))).ok, "morning waiver");
+    check((await clockOut(employee.id, atSeoul("2026-12-10", "13:00"))).ok, "morning out");
+    const amWaived = await day(employee, employee.id, "2026-12-10");
+    check(amWaived?.waiverApplied && amWaived.workMinutes === 240 && !amWaived.needsReview, "morning 4h waiver");
+    check(!(await requestWaiver(employee.id, "2026-12-10", atSeoul("2026-12-10", "13:10"))).ok, "new waiver after clock-out is refused");
+    const amStill = await day(employee, employee.id, "2026-12-10");
+    check(amStill?.waiverApplied && amStill.clockOut === "13:00", "a refused late waiver leaves the closed day");
+
+    check((await clockIn(employee.id, atSeoul("2026-12-11", "09:00"))).ok, "withdraw in");
+    check((await requestWaiver(employee.id, "2026-12-11", atSeoul("2026-12-11", "10:00"))).ok, "withdraw-day waiver");
+    check((await withdrawWaiver(employee.id, "2026-12-11", atSeoul("2026-12-11", "11:00"))).ok, "withdraw");
+    check((await requestWaiver(employee.id, "2026-12-11", atSeoul("2026-12-11", "11:30"))).ok, "waiver again while working");
+    check((await withdrawWaiver(employee.id, "2026-12-11", atSeoul("2026-12-11", "12:00"))).ok, "withdraw again");
+    check((await clockOut(employee.id, atSeoul("2026-12-11", "13:00"))).ok, "withdraw out");
+    const amWithdrawn = await day(employee, employee.id, "2026-12-11");
+    check(amWithdrawn && !amWithdrawn.waiverApplied && amWithdrawn.workMinutes === 240 && amWithdrawn.needsReview, "withdrawn waiver does not deduct");
+    check(!(await requestWaiver(employee.id, "2026-12-11", atSeoul("2026-12-11", "13:10"))).ok, "re-request after clock-out is refused");
+
+    check((await clockIn(employee.id, atSeoul("2026-12-14", "09:00"))).ok, "bare in");
+    check((await clockOut(employee.id, atSeoul("2026-12-14", "13:00"))).ok, "bare out");
+    const amBare = await day(employee, employee.id, "2026-12-14");
+    check(amBare?.workMinutes === 240 && !amBare.waiverApplied && amBare.needsReview, "4h without a request stays flagged");
+
+    check((await clockIn(employee.id, atSeoul("2026-12-15", "09:00"))).ok, "over in");
+    check((await requestWaiver(employee.id, "2026-12-15", atSeoul("2026-12-15", "10:00"))).ok, "overtime waiver");
+    check((await clockOut(employee.id, atSeoul("2026-12-15", "13:30"))).ok, "over out");
+    const over = await day(employee, employee.id, "2026-12-15");
     check(over && !over.waiverApplied && over.workMinutes === 270 && over.needsReview, "over 4h ignores the waiver");
     const breakWrite = await recordBreak(employee.id, over.id, "12:00", "12:20");
     const managerBreak = await recordBreak(manager.id, over.id, "12:00", "12:30");
     check(breakWrite.ok && !managerBreak.ok, "only the person records a break");
-    const recorded = await day(employee, employee.id, "2026-12-09");
+    const recorded = await day(employee, employee.id, "2026-12-15");
     check(recorded?.breakMinutes === 20 && recorded.workMinutes === 250 && recorded.clockOut === "13:30", "recorded break does not erase clocks or top up rest");
 
-    check((await requestWaiver(afternoon.id, "2026-12-08")).ok, "afternoon waiver");
-    check((await clockIn(afternoon.id, atSeoul("2026-12-08", "14:00"))).ok, "afternoon in");
-    check((await clockOut(afternoon.id, atSeoul("2026-12-08", "18:00"))).ok, "afternoon out");
-    const pm = await day(afternoon, afternoon.id, "2026-12-08");
+    const overBySeconds = new Date(atSeoul("2026-12-16", "13:00").getTime() + 30_000);
+    check((await clockIn(employee.id, atSeoul("2026-12-16", "09:00"))).ok, "seconds in");
+    check((await requestWaiver(employee.id, "2026-12-16", atSeoul("2026-12-16", "10:00"))).ok, "seconds waiver");
+    check((await clockOut(employee.id, overBySeconds)).ok, "seconds out");
+    const secondsRow = await prisma.attendanceDay.findUnique({
+      where: { staffId_workDate: { staffId: employee.id, workDate: "2026-12-16" } },
+    });
+    const secondsDay = await day(employee, employee.id, "2026-12-16");
+    check(secondsRow?.clockOutAt?.getTime() === overBySeconds.getTime() && secondsRow.breakStart === "" && secondsRow.breakEnd === "", "raw clocks and breaks stay");
+    check(secondsDay && !secondsDay.waiverApplied && secondsDay.clockOut === "13:00" && secondsDay.needsReview, "seconds past 4h do not use the waiver");
+
+    check((await clockIn(afternoon.id, atSeoul("2026-12-10", "14:00"))).ok, "afternoon in");
+    check((await requestWaiver(afternoon.id, "2026-12-10", atSeoul("2026-12-10", "15:00"))).ok, "afternoon waiver");
+    check((await clockOut(afternoon.id, atSeoul("2026-12-10", "18:00"))).ok, "afternoon out");
+    const pm = await day(afternoon, afternoon.id, "2026-12-10");
     check(pm?.waiverApplied && pm.workMinutes === 240 && !pm.needsReview, "afternoon 4h waiver");
-    check(!(await requestWaiver(full.id, "2026-12-11")).ok, "full-time cannot file a waiver");
+    check(!(await requestWaiver(full.id, "2026-12-11", atSeoul("2026-12-11", "10:00"))).ok, "full-time cannot file a waiver");
 
     const own = await readCalendar(employee, "2026-12");
     const team = await readCalendar(manager, "2026-12");

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { SCHEDULES, formatHours, monthCells, seoulDate, shiftMonth } from "@/lib/erp-attendance-calc";
+import { SCHEDULES, WAIVER_START, formatHours, monthCells, seoulDate, shiftMonth } from "@/lib/erp-attendance-calc";
 import { readCalendar } from "@/lib/erp-attendance";
 import { requireErpStaff } from "@/lib/erp-read";
 import styles from "../erp.module.css";
@@ -145,11 +145,9 @@ export default async function CalendarPage({
                   <CorrectForm dayId={entry.id} start={entry.inValue} end={entry.outValue} breakMinutes={entry.breakMinutes} />
                 )}
                 {mine && !owner && <RequestForm dayId={entry.id} start={entry.inValue} end={entry.outValue} />}
-                {mine && part && (
-                  <>
-                    <BreakForm dayId={entry.id} start={entry.breakStart} end={entry.breakEnd} />
-                    <WaiverButton workDate={entry.workDate} active={entry.waiverActive} requestedAt={entry.waiverAt} />
-                  </>
+                {mine && part && <BreakForm dayId={entry.id} start={entry.breakStart} end={entry.breakEnd} />}
+                {mine && part && entry.open && entry.workDate >= WAIVER_START && entry.workDate === data.today && (
+                  <WaiverButton workDate={entry.workDate} active={entry.waiverActive} requestedAt={entry.waiverAt} />
                 )}
                 {entry.corrections.length > 0 && (
                   <ul className={styles.timeline}>
