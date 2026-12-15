@@ -434,6 +434,13 @@ button.calDay { width: 100%; font: inherit; color: inherit; cursor: pointer; }
 .formGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .stack > .line { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--erp-line); border-radius: 8px; overflow: visible; color: inherit; font-size: inherit; white-space: normal; }
 .editor { min-height: 140px; }
+.preview { display: grid; min-width: 0; gap: 12px; }
+.preview .field { min-width: 0; }
+.preview input[type="file"] { max-width: 100%; }
+.preview select { width: 0; min-width: 100%; max-width: 100%; }
+.preview .scroll { min-width: 0; }
+.issue td { background: #fdf2e1; }
+.preview input:focus-visible, .preview select:focus-visible { outline: 2px solid var(--erp-blue); outline-offset: 2px; }
 
 .ask { display: grid; padding: 0; }
 .askBoard { display: grid; grid-template-columns: 230px minmax(0, 1fr); min-height: 320px; }

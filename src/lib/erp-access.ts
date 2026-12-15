@@ -109,6 +109,7 @@ const PAGES: PageDef[] = [
   { key: "erp-leave", label: "연차/휴가", path: "/erp/leave", api: ["/api/erp/leave"], kind: "new", ready: true, menu: "erp", order: 60, defaults: ALL },
   { key: "erp-staff", label: "사원 목록", path: "/erp/staff", api: ["/api/erp/staff"], kind: "new", ready: true, menu: "erp", order: 70, defaults: OWNER_ONLY },
   { key: "erp-payroll", label: "월급 리스트", path: "/erp/payroll", api: ["/api/erp/payroll"], kind: "new", ready: false, menu: "erp", order: 80, defaults: OWNER_ONLY },
+  { key: "erp-gachiup", label: "가치업 엑셀", path: "/erp/gachiup", api: [], kind: "new", ready: true, menu: "erp", order: 85, defaults: OWNER_ONLY, lockOthersOff: true },
   { key: "erp-assistant", label: "검색 도우미", path: "/erp/assistant", api: ["/api/erp/assistant"], kind: "new", ready: true, menu: "erp", order: 90, defaults: ALL },
   { key: "erp-access", label: "페이지 권한 설정", path: "/erp/access", api: ["/api/erp/access"], kind: "new", ready: true, menu: "erp", order: 100, defaults: OWNER_ONLY, lockOwner: true, lockOthersOff: true },
   { key: "erp-forms", label: "양식 관리", path: "/erp/approvals/forms", api: ["/api/erp/approvals/forms"], kind: "new", ready: true, menu: null, order: 110, defaults: OWNER_ONLY },
@@ -193,6 +194,10 @@ function checkRegistry() {
   }
   if (!payroll || payroll.ready || payroll.defaults.MANAGER || payroll.defaults.STAFF || !payroll.defaults.OWNER) {
     throw new Error("payroll default must be owner only");
+  }
+  const gachiup = PAGES.find((page) => page.key === "erp-gachiup");
+  if (!gachiup?.ready || gachiup.path !== "/erp/gachiup" || gachiup.api.length > 0 || !gachiup.lockOthersOff || !gachiup.defaults.OWNER || gachiup.defaults.MANAGER || gachiup.defaults.STAFF) {
+    throw new Error("gachiup preview must stay owner only and off the server");
   }
   if (!work || !work.defaults.OWNER || !work.defaults.MANAGER || !work.defaults.STAFF) {
     throw new Error("work schedule default must be visible to every group");
