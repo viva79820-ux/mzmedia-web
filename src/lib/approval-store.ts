@@ -17,6 +17,9 @@ import {
   isIsoDate,
   countedLeaveDays,
   leaveSpanFromSnapshot,
+  leaveYearChoices,
+  leaveYearFacts,
+  selectedLeaveYear,
   leaveWeekdays,
   listFilter,
   parseSteps,
@@ -98,8 +101,11 @@ const leaveDocPick = {
   steps: { select: { kind: true, staffId: true, role: true } },
 } as const;
 
-export async function loadOwnLeave(viewer: { id: string; name: string }, asOf?: string) {
-  const day = asOf && isIsoDate(asOf) ? asOf : seoulToday();
+// ISO 날짜는 검색 이력 재조회의 기준일이고, 그 외 값은 연도별 연차 조회다. 기준일이 없으면 현재 잔여·상신 경고는 전체 승인일이다.
+export async function loadOwnLeave(viewer: { id: string; name: string }, query?: string) {
+  const replayDay = query && isIsoDate(query) ? query : "";
+  const today = seoulToday();
+  const headlineDay = replayDay || today;
   const [staff, docs] = await Promise.all([
     prisma.staff.findUnique({ where: { id: viewer.id }, select: { name: true, title: true, hireDate: true } }),
     prisma.approvalDocument.findMany({
@@ -113,19 +119,27 @@ export async function loadOwnLeave(viewer: { id: string; name: string }, asOf?: 
     if (!span) return [];
     return [{ id: doc.id, number: doc.number, start: span.start, end: span.end, days: span.days, dates: span.dates, reason: span.reason }];
   });
+  const hireDate = staff?.hireDate ?? "";
+  const dates = uses.flatMap((row) => row.dates);
   const used = countedLeaveDays(uses.map((row) => ({
     staffId: viewer.id,
-    dates: asOf && isIsoDate(asOf) ? row.dates.filter((date) => date <= day) : row.dates,
+    dates: replayDay ? row.dates.filter((date) => date <= headlineDay) : row.dates,
   })));
-  const accrued = accruedLeave(staff?.hireDate ?? "", day);
+  const accrued = accruedLeave(hireDate, headlineDay);
+  const summaryYear = selectedLeaveYear(replayDay ? undefined : query, today);
+  const years = leaveYearChoices(hireDate, dates, today);
+  if (!years.includes(summaryYear)) years.push(summaryYear);
+  years.sort((a, b) => a - b);
   return {
     name: staff?.name ?? viewer.name,
     title: staff?.title ?? "",
-    hireDate: staff?.hireDate ?? "",
+    hireDate,
     accrued,
     used,
     remaining: accrued === null ? null : accrued - used,
     uses: uses.map((row) => ({ id: row.id, number: row.number, start: row.start, end: row.end, days: row.days, reason: row.reason })),
+    years,
+    summary: leaveYearFacts(hireDate, summaryYear, today, dates, viewer.id),
   };
 }
 

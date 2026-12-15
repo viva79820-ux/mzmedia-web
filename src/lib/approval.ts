@@ -92,6 +92,45 @@ export function countedLeaveDays(rows: { staffId: string; dates: string[] }[]) {
   return seen.size;
 }
 
+export function leaveYearAsOf(year: number, today: string) {
+  return year < Number(today.slice(0, 4)) ? `${year}-12-31` : today;
+}
+
+export function selectedLeaveYear(value: string | undefined, today: string) {
+  const current = Number(today.slice(0, 4));
+  const year = Number(value);
+  if (!value || !Number.isInteger(year) || year < 2000 || year > current) return current;
+  return year;
+}
+
+export function leaveYearChoices(hireDate: string, dates: string[], today: string) {
+  const current = Number(today.slice(0, 4));
+  let start = current;
+  if (isIsoDate(hireDate)) start = Math.min(start, Number(hireDate.slice(0, 4)));
+  for (const date of dates) {
+    const year = Number(date.slice(0, 4));
+    if (isIsoDate(date) && year < start) start = year;
+  }
+  if (start < 2000) start = 2000;
+  const years: number[] = [];
+  for (let year = start; year <= current; year += 1) years.push(year);
+  return years;
+}
+
+export function leaveYearFacts(hireDate: string, year: number, today: string, dates: string[], staffId: string) {
+  const asOf = leaveYearAsOf(year, today);
+  const prevEnd = `${year - 1}-12-31`;
+  const accruedAt = accruedLeave(hireDate, asOf);
+  const accruedBefore = accruedLeave(hireDate, prevEnd);
+  const used = countedLeaveDays([{ staffId, dates: dates.filter((date) => date >= `${year}-01-01` && date <= asOf) }]);
+  if (accruedAt === null || accruedBefore === null) {
+    return { year, asOf, opening: null, accrued: null, used, remaining: null };
+  }
+  const opening = accruedBefore - countedLeaveDays([{ staffId, dates: dates.filter((date) => date <= prevEnd) }]);
+  const accrued = accruedAt - accruedBefore;
+  return { year, asOf, opening, accrued, used, remaining: opening + accrued - used };
+}
+
 export function accruedLeave(hireDate: string, today: string) {
   if (!hireDate.trim()) return null;
   if (!isIsoDate(hireDate) || !isIsoDate(today)) return null;
@@ -464,4 +503,35 @@ export function checkApprovalRules() {
   if (countedLeaveDays([{ staffId: "a", dates: monWed }, { staffId: "b", dates: monWed }]) !== monWed.length * 2) {
     throw new Error("different staff");
   }
+  const across = weekdayDates("2026-12-30", "2027-01-04");
+  const acrossAgain = weekdayDates("2026-12-31", "2027-01-01");
+  const later = weekdayDates("2027-01-18", "2027-01-20");
+  if (!across || across.join() !== "2026-12-30,2026-12-31,2027-01-01,2027-01-04") throw new Error("year span dates");
+  if (!acrossAgain || !later || later.join() !== "2027-01-18,2027-01-19,2027-01-20") throw new Error("later dates");
+  const yearDates = [...across, ...acrossAgain, ...later];
+  const end2026 = leaveYearFacts("2026-01-31", 2026, "2027-01-15", [...yearDates, ...across], "a");
+  const start2027 = leaveYearFacts("2026-01-31", 2027, "2027-01-15", yearDates, "a");
+  if (end2026.asOf !== "2026-12-31" || end2026.used !== 2 || end2026.opening !== 0 || end2026.accrued !== 11) {
+    throw new Error("past year split");
+  }
+  if (start2027.asOf !== "2027-01-15" || start2027.used !== 2 || start2027.accrued !== 0 || start2027.opening !== 9 || start2027.remaining !== 7) {
+    throw new Error("opening counted again");
+  }
+  const missingYear = leaveYearFacts("", 2026, "2027-01-15", yearDates, "a");
+  if (missingYear.opening !== null || missingYear.accrued !== null || missingYear.remaining !== null || missingYear.used !== 2) {
+    throw new Error("missing hire year");
+  }
+  const monthEnd = leaveYearFacts("2026-01-31", 2026, "2026-02-28", [], "a");
+  const beforeMonthEnd = leaveYearFacts("2026-01-31", 2026, "2026-02-27", [], "a");
+  if (monthEnd.asOf !== "2026-02-28" || monthEnd.opening !== 0 || monthEnd.accrued !== 1 || monthEnd.remaining !== 1) {
+    throw new Error("month end year");
+  }
+  if (beforeMonthEnd.accrued !== 0 || beforeMonthEnd.remaining !== 0) throw new Error("before month end");
+  if (selectedLeaveYear("2025", "2026-12-15") !== 2025 || selectedLeaveYear("2027", "2026-12-15") !== 2026) {
+    throw new Error("year choice");
+  }
+  if (leaveYearChoices("2024-06-01", ["2025-12-31", "2027-01-04"], "2026-12-15").join() !== "2024,2025,2026") {
+    throw new Error("year choices");
+  }
+  if (leaveYearChoices("", [], "2026-12-15").join() !== "2026") throw new Error("empty year choices");
 }

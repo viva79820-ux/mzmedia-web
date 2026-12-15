@@ -534,6 +534,113 @@ check(
     && leavePage.text.includes("입사일 기준 1개월당 1개가 생성됩니다."),
 );
 
+function shiftDate(iso, days) {
+  const [year, month, day] = iso.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+const boundary = weekdayDates("2025-12-29", "2026-01-02") ?? [];
+const boundaryAgain = weekdayDates("2025-12-31", "2026-01-02") ?? [];
+check("boundary weekdays", boundary.join() === "2025-12-29,2025-12-30,2025-12-31,2026-01-01,2026-01-02" && boundaryAgain.join() === "2025-12-31,2026-01-01,2026-01-02");
+const yearEnd = await api(other.cookie, "POST", "/api/erp/approvals", leaveBody(leaveKeys, randomUUID(), "2025-12-29", "2026-01-02", "연말연초"));
+const yearEndAgain = await api(other.cookie, "POST", "/api/erp/approvals", leaveBody(leaveKeys, randomUUID(), "2025-12-31", "2026-01-02", "연말겹침"));
+check("year spanning leave approved", (await approveFinal(yearEnd.data.id)).final.data?.status === "APPROVED" && (await approveFinal(yearEndAgain.data.id)).final.data?.status === "APPROVED");
+const futureStart = shiftDate(today, 1);
+const futureEnd = shiftDate(today, 10);
+const futureDays = weekdayDates(futureStart, futureEnd) ?? [];
+const futureLeave = await api(other.cookie, "POST", "/api/erp/approvals", leaveBody(leaveKeys, randomUUID(), futureStart, futureEnd, "미래제외"));
+check("future leave approved", futureDays.length > 0 && futureDays.every((date) => date > today) && (await approveFinal(futureLeave.data.id)).final.data?.status === "APPROVED");
+
+const other2025 = await api(other.cookie, "GET", "/api/erp/leave?year=2025");
+const other2026 = await api(other.cookie, "GET", `/api/erp/leave?year=2026&staffId=${staff["leave-employee"].id}`);
+const accruedEnd2025 = accruedLeave("2024-06-01", "2025-12-31");
+const accruedNow = accruedLeave("2024-06-01", today);
+const opening2026 = accruedEnd2025 - 3;
+const accrued2026 = accruedNow - accruedEnd2025;
+check(
+  "year summary splits the boundary once and keeps last year's remainder as the opening",
+  other2025.data?.summary?.asOf === "2025-12-31"
+    && other2025.data.summary.used === 3
+    && other2026.data?.staffId === staff["leave-other"].id
+    && other2026.data.summary.asOf === today
+    && other2026.data.summary.used === 2
+    && opening2026 > 0
+    && other2026.data.summary.opening === opening2026
+    && other2026.data.summary.accrued === accrued2026
+    && other2026.data.summary.remaining === opening2026 + accrued2026 - 2
+    && other2026.data.used > other2026.data.summary.used
+    && !other2026.data.uses.some((row) => row.reason === "평일다섯검수"),
+  JSON.stringify({ y2025: other2025.data?.summary, y2026: other2026.data?.summary, used: other2026.data?.used, opening2026, accrued2026 }),
+);
+
+const employeeDates = [
+  ...(weekdayDates("2026-12-14", "2026-12-18") ?? []),
+  ...(weekdayDates("2026-12-19", "2026-12-21") ?? []),
+  ...(weekdayDates("2026-12-22", "2026-12-22") ?? []),
+  ...(weekdayDates("2027-01-04", "2027-01-08") ?? []),
+  ...(weekdayDates("2027-01-11", "2027-01-13") ?? []),
+  ...(weekdayDates("2027-01-15", "2027-01-19") ?? []),
+];
+const employeeYearUsed = new Set(employeeDates.filter((date) => date <= today && date.startsWith(`${today.slice(0, 4)}-`))).size;
+const employeeNow = await api(employee.cookie, "GET", "/api/erp/leave?year=2026");
+const employeePast = await api(employee.cookie, "GET", `/api/erp/leave?year=2025&staffId=${staff["leave-other"].id}`);
+const employeeAccrued = accruedLeave("2026-01-31", today);
+check(
+  "month-end hire keeps this year's accrual separate and drops future dates",
+  employeeDates.some((date) => date > today)
+    && employeeYearUsed < employeeNow.data.used
+    && employeeNow.data.staffId === staff["leave-employee"].id
+    && employeeNow.data.summary.asOf === today
+    && employeeNow.data.summary.opening === 0
+    && employeeNow.data.summary.accrued === employeeAccrued
+    && employeeNow.data.summary.used === employeeYearUsed
+    && employeeNow.data.summary.remaining === employeeAccrued - employeeYearUsed
+    && employeePast.data.summary.asOf === "2025-12-31"
+    && employeePast.data.summary.opening === 0
+    && employeePast.data.summary.accrued === 0
+    && employeePast.data.summary.used === 0
+    && employeePast.data.summary.remaining === 0
+    && employeePast.data.used === employeeNow.data.used
+    && !employeePast.data.uses.some((row) => row.reason === "연말연초"),
+  JSON.stringify({ summary: employeeNow.data?.summary, past: employeePast.data?.summary, lifetime: employeeNow.data?.used, employeeYearUsed }),
+);
+function visible(html) {
+  return html.replace(/<!--.*?-->/g, "");
+}
+
+const employeePastPage = await page(employee.cookie, "/erp/leave?year=2025");
+const employeePastText = visible(employeePastPage.text);
+check(
+  "past year page shows 31 December and says this is not a stored settlement",
+  employeePastPage.status === 200
+    && employeePastText.includes("기준일 2025-12-31")
+    && employeePastText.includes("시작 잔여")
+    && employeePastText.includes("그해 발생")
+    && employeePastText.includes("기준일 잔여")
+    && employeePastText.includes("저장된 확정본이 아닙니다.")
+    && employeePastText.includes("평일다섯검수")
+    && !employeePastText.includes("연말연초"),
+);
+const missingYear = await api(nohire.cookie, "GET", "/api/erp/leave?year=2024&staffId=" + staff["leave-employee"].id);
+const missingYearPage = await page(nohire.cookie, "/erp/leave?year=2024");
+const missingYearText = visible(missingYearPage.text);
+check(
+  "missing hire date stays unconfirmed for the selected year and cannot read someone else",
+  missingYear.data?.staffId === staff["leave-nohire"].id
+    && missingYear.data?.summary?.opening === null
+    && missingYear.data.summary.accrued === null
+    && missingYear.data.summary.remaining === null
+    && missingYear.data.summary.asOf === "2024-12-31"
+    && missingYear.data.summary.used === 0
+    && missingYearText.includes("기준일 2024-12-31")
+    && missingYearText.includes("확인 필요")
+    && missingYearText.includes("입사일 확인이 필요합니다")
+    && !missingYearText.includes("평일다섯검수"),
+  JSON.stringify(missingYear.data?.summary),
+);
+
 await pool.end();
 if (failures.length) {
   console.error(`LEAVE_FAIL ${failures.length}`);

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { firstQuery } from "@/lib/approval";
 import { isMissingApprovalTable, loadOwnLeave } from "@/lib/approval-store";
 import { getSessionStaff } from "@/lib/staff-auth";
 
@@ -8,11 +9,12 @@ function message(text: string, status: number) {
   return NextResponse.json({ ok: false, message: text }, { status });
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const staff = await getSessionStaff();
   if (!staff) return message("직원 로그인이 필요합니다.", 401);
+  const year = firstQuery(new URL(request.url).searchParams.get("year") ?? undefined);
   try {
-    const data = await loadOwnLeave(staff);
+    const data = await loadOwnLeave(staff, year);
     return NextResponse.json({
       ok: true,
       staffId: staff.id,
@@ -22,6 +24,8 @@ export async function GET() {
       used: data.used,
       remaining: data.remaining,
       uses: data.uses,
+      years: data.years,
+      summary: data.summary,
     });
   } catch (error) {
     if (isMissingApprovalTable(error)) return message("결재 저장소를 아직 적용하지 않았습니다.", 503);
