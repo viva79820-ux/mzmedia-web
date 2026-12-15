@@ -109,7 +109,7 @@ const PAGES: PageDef[] = [
   { key: "erp-leave", label: "연차/휴가", path: "/erp/leave", api: ["/api/erp/leave"], kind: "new", ready: true, menu: "erp", order: 60, defaults: ALL },
   { key: "erp-staff", label: "사원 목록", path: "/erp/staff", api: ["/api/erp/staff"], kind: "new", ready: true, menu: "erp", order: 70, defaults: OWNER_ONLY },
   { key: "erp-payroll", label: "월급 리스트", path: "/erp/payroll", api: ["/api/erp/payroll"], kind: "new", ready: false, menu: "erp", order: 80, defaults: OWNER_ONLY },
-  { key: "erp-assistant", label: "검색 도우미", path: "/erp/assistant", api: ["/api/erp/assistant"], kind: "new", ready: false, menu: "erp", order: 90, defaults: ALL },
+  { key: "erp-assistant", label: "검색 도우미", path: "/erp/assistant", api: ["/api/erp/assistant"], kind: "new", ready: true, menu: "erp", order: 90, defaults: ALL },
   { key: "erp-access", label: "페이지 권한 설정", path: "/erp/access", api: ["/api/erp/access"], kind: "new", ready: true, menu: "erp", order: 100, defaults: OWNER_ONLY, lockOwner: true, lockOthersOff: true },
   { key: "erp-forms", label: "양식 관리", path: "/erp/approvals/forms", api: ["/api/erp/approvals/forms"], kind: "new", ready: true, menu: null, order: 110, defaults: OWNER_ONLY },
   { key: "erp-estimates", label: "견적 수신함", path: "/erp/estimates", api: ["/api/erp/estimates"], kind: "new", ready: true, menu: "erp", order: 120, defaults: ALL },
@@ -191,7 +191,7 @@ function checkRegistry() {
   if (!staff || staff.defaults.MANAGER || staff.defaults.STAFF || !staff.defaults.OWNER) {
     throw new Error("staff list default must be owner only");
   }
-  if (!payroll || payroll.defaults.MANAGER || payroll.defaults.STAFF || !payroll.defaults.OWNER) {
+  if (!payroll || payroll.ready || payroll.defaults.MANAGER || payroll.defaults.STAFF || !payroll.defaults.OWNER) {
     throw new Error("payroll default must be owner only");
   }
   if (!work || !work.defaults.OWNER || !work.defaults.MANAGER || !work.defaults.STAFF) {
@@ -224,6 +224,17 @@ function checkRegistry() {
   const leave = PAGES.find((page) => page.key === "erp-leave");
   if (!leave?.ready || leave.path !== "/erp/leave" || !leave.defaults.OWNER || !leave.defaults.MANAGER || !leave.defaults.STAFF) {
     throw new Error("leave screen must be ready for every group");
+  }
+  const assistant = PAGES.find((page) => page.key === "erp-assistant");
+  if (
+    !assistant?.ready
+    || assistant.path !== "/erp/assistant"
+    || assistant.api[0] !== "/api/erp/assistant"
+    || !assistant.defaults.OWNER
+    || !assistant.defaults.MANAGER
+    || !assistant.defaults.STAFF
+  ) {
+    throw new Error("search assistant must be ready for every group");
   }
   for (const key of ["os-wages", "admin-wages", "os-staff"]) {
     const page = PAGES.find((item) => item.key === key);

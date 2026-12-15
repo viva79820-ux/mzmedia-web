@@ -435,7 +435,26 @@ button.calDay { width: 100%; font: inherit; color: inherit; cursor: pointer; }
 .stack > .line { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--erp-line); border-radius: 8px; overflow: visible; color: inherit; font-size: inherit; white-space: normal; }
 .editor { min-height: 140px; }
 
+.ask { display: grid; gap: 12px; padding: 16px; }
+.askExamples { display: flex; flex-wrap: wrap; gap: 8px; }
+.askLog { display: grid; gap: 10px; }
+.askMine, .askReply {
+  max-width: min(100%, 42rem);
+  padding: 10px 12px;
+  border-radius: 10px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.askMine { margin-left: auto; background: var(--erp-blue); color: #fff; }
+.askReply { border: 1px solid var(--erp-line); background: #f4f7fb; }
+.askReply p, .askReply ul { margin: 0; white-space: pre-wrap; }
+.askReply p + p, .askReply ul { margin-top: 8px; }
+.askReply a { margin-right: 10px; color: var(--erp-blue); }
+.ask .field { display: grid; min-width: 0; flex: 1 1 180px; gap: 4px; font-weight: 610; }
+.ask input { width: 100%; min-height: 34px; padding: 4px 8px; border: 1px solid #d7dfe8; border-radius: 6px; font: inherit; font-weight: 400; }
+
 @media (max-width: 700px) {
   .me, .hr { display: grid; grid-template-columns: 1fr; }
   .formGrid { grid-template-columns: minmax(0, 1fr); }
+  .askMine { margin-left: 0; }
 }

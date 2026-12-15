@@ -357,6 +357,17 @@ export async function loadList(viewer: Viewer, params: Record<string, string | s
   return { filter, forms, rows: documents.map(rowOf) };
 }
 
+// 결재 리스트의 이번 달 범위만 쓰고, 결재선에 있는 타인 문서는 빼서 본인 상신만 남긴다.
+export async function loadOwnRecentApprovals(viewer: Viewer) {
+  const filter = listFilter({}, seoulToday());
+  const documents = await prisma.approvalDocument.findMany({
+    where: { submitterId: viewer.id, submittedAt: submittedRange(filter) },
+    include: { submitter: { select: { name: true } }, steps: { select: { order: true, label: true } } },
+    orderBy: [{ submittedAt: "desc" }, { number: "desc" }],
+  });
+  return { rows: documents.map(rowOf) };
+}
+
 export async function loadDetail(viewer: Viewer, id: string) {
   if (!isDocumentId(id)) return null;
   const doc = await prisma.approvalDocument.findFirst({
