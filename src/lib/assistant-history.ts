@@ -1,7 +1,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/db";
-import { ASSISTANT_TITLES, type AssistantRecordKind } from "@/lib/assistant-query";
+import { ASSISTANT_TITLES, isAssistantRecordKind, resolveAssistantDay, type AssistantRecordKind } from "@/lib/assistant-query";
 
 const HISTORY_LIMIT = 30;
 
@@ -45,7 +45,7 @@ function isHistoryId(value: string) {
 }
 
 function isRecordKind(value: string): value is AssistantRecordKind {
-  return value === "leave" || value === "approval" || value === "journal";
+  return isAssistantRecordKind(value);
 }
 
 export function isMissingHistoryTable(error: unknown) {
@@ -91,9 +91,22 @@ export async function saveAssistantHistory(staffId: string, kind: AssistantRecor
 
 function checkSeoulAsked() {
   const midnight = seoulAsked(new Date("2026-12-14T15:00:00.000Z"));
+  const before = seoulAsked(new Date("2026-12-14T14:59:59.000Z"));
+  const newYear = seoulAsked(new Date("2025-12-31T15:00:00.000Z"));
+  const monthEnd = seoulAsked(new Date("2026-02-28T15:00:00.000Z"));
   if (midnight.askedOn !== "2026-12-15" || midnight.askedClock !== "00:00:00") {
     throw new Error(`seoul asked ${midnight.askedOn} ${midnight.askedClock}`);
   }
+  if (before.askedOn !== "2026-12-14" || resolveAssistantDay("journalYesterday", before.askedOn) !== "2026-12-13") {
+    throw new Error(`seoul before midnight ${before.askedOn}`);
+  }
+  if (resolveAssistantDay("journalYesterday", midnight.askedOn) !== "2026-12-14") throw new Error("seoul yesterday");
+  if (newYear.askedOn !== "2026-01-01" || newYear.askedClock !== "00:00:00") throw new Error("seoul new year");
+  if (resolveAssistantDay("journalYesterday", newYear.askedOn) !== "2025-12-31") throw new Error("seoul new year yesterday");
+  if (resolveAssistantDay("approvalPrevious", newYear.askedOn) !== "2025-12-01") throw new Error("seoul new year month");
+  if (monthEnd.askedOn !== "2026-03-01" || monthEnd.askedClock !== "00:00:00") throw new Error("seoul month end");
+  if (resolveAssistantDay("journalYesterday", monthEnd.askedOn) !== "2026-02-28") throw new Error("seoul month end yesterday");
+  if (resolveAssistantDay("approvalPrevious", monthEnd.askedOn) !== "2026-02-01") throw new Error("seoul month end month");
 }
 
 checkSeoulAsked();

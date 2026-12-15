@@ -1,7 +1,7 @@
 import "server-only";
 
 import { isMissingApprovalTable, loadOwnLeave, loadOwnRecentApprovals } from "@/lib/approval-store";
-import { ASSISTANT_TITLES, assistantExamples, classifyAssistantQuestion, hiddenScreen, type AssistantRecordKind } from "@/lib/assistant-query";
+import { ASSISTANT_TITLES, assistantExamples, classifyAssistantQuestion, hiddenScreen, resolveAssistantDay, type AssistantRecordKind } from "@/lib/assistant-query";
 import { pageAllowed } from "@/lib/erp-access";
 import { isIsoDate, journalPath, seoulToday } from "@/lib/worklog";
 import { isMissingWorklogTable, loadJournal } from "@/lib/worklog-store";
@@ -78,7 +78,7 @@ async function ownApprovals(staff: Staff, asOf?: string): Promise<AssistantReply
   }
 }
 
-async function ownJournal(staff: Staff, asOf?: string): Promise<AssistantReply> {
+async function ownJournal(staff: Staff, asOf?: string, announce = false): Promise<AssistantReply> {
   if (!(await pageAllowed(staff.role, "/erp/journal"))) {
     return { answer: "업무일지 화면이 닫혀 있어 일지를 확인하지 않습니다.", withheld: true };
   }
@@ -94,7 +94,8 @@ async function ownJournal(staff: Staff, asOf?: string): Promise<AssistantReply> 
       const tags = entry.tags.map((tag) => tag.name).join(", ");
       return tags ? `${tags}\n${entry.body}` : entry.body;
     });
-    return { answer: lines.join("\n"), href, linkLabel: "업무일지" };
+    const body = lines.join("\n");
+    return { answer: announce ? `${day} 업무일지입니다.\n${body}` : body, href, linkLabel: "업무일지" };
   } catch (error) {
     if (isMissingWorklogTable(error)) return { answer: "업무일지 저장소를 아직 적용하지 않았습니다." };
     throw error;
@@ -114,11 +115,18 @@ function saved(kind: AssistantRecordKind, reply: AssistantReply) {
   return { reply, record: { kind, title: ASSISTANT_TITLES[kind] } as AssistantRecord };
 }
 
+function periodDay(kind: AssistantRecordKind, askedOn: string) {
+  return resolveAssistantDay(kind, askedOn) ?? undefined;
+}
+
 export async function answerAssistant(staff: Staff, question: string) {
   const kind = classifyAssistantQuestion(question);
+  const today = seoulToday();
   if (kind === "leave") return saved(kind, await ownLeave(staff));
   if (kind === "approval") return saved(kind, await ownApprovals(staff));
+  if (kind === "approvalPrevious") return saved(kind, await ownApprovals(staff, periodDay(kind, today)));
   if (kind === "journal") return saved(kind, await ownJournal(staff));
+  if (kind === "journalYesterday") return saved(kind, await ownJournal(staff, periodDay(kind, today), true));
   if (kind === "attendance") {
     return { reply: { answer: "출근 기록은 가치업에 있습니다. ERP에는 아직 미연동이라 출근 일수를 답하지 않습니다." }, record: null };
   }
@@ -135,7 +143,15 @@ export async function answerAssistant(staff: Staff, question: string) {
 export async function replayAssistant(staff: Staff, kind: string, askedOn: string): Promise<AssistantReply> {
   if (!isIsoDate(askedOn)) return { answer: "검색 이력을 다시 열 수 없습니다.", withheld: true };
   if (kind === "leave") return ownLeave(staff, askedOn);
-  if (kind === "approval") return ownApprovals(staff, askedOn);
-  if (kind === "journal") return ownJournal(staff, askedOn);
+  if (kind === "approval" || kind === "approvalPrevious") {
+    const day = resolveAssistantDay(kind, askedOn);
+    if (!day) return { answer: "검색 이력을 다시 열 수 없습니다.", withheld: true };
+    return ownApprovals(staff, day);
+  }
+  if (kind === "journal" || kind === "journalYesterday") {
+    const day = resolveAssistantDay(kind, askedOn);
+    if (!day) return { answer: "검색 이력을 다시 열 수 없습니다.", withheld: true };
+    return ownJournal(staff, day, kind === "journalYesterday");
+  }
   return { answer: "검색 이력을 다시 열 수 없습니다.", withheld: true };
 }
