@@ -68,9 +68,29 @@ export function parseErpDay(value: unknown) {
   if (Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value) return date;
 }
 
-export function erpWorkPath(week?: string, task?: string) {
+export type ErpWorkFilters = {
+  weekend?: boolean;
+  assignee?: string;
+  project?: string;
+  status?: string;
+  q?: string;
+};
+
+export function erpWorkPath(week?: string, task?: string, filters?: ErpWorkFilters) {
   const query = new URLSearchParams();
   if (week) query.set("week", week);
   if (task) query.set("task", task);
-  return query.size ? `/erp/work?${query}` : "/erp/work";
+  if (filters?.weekend) query.set("weekend", "1");
+  if (filters?.assignee) query.set("assignee", filters.assignee);
+  if (filters?.project) query.set("project", filters.project);
+  if (filters?.status) query.set("status", filters.status);
+  if (filters?.q) query.set("q", filters.q);
+  const text = query.toString();
+  return text ? `/erp/work?${text}` : "/erp/work";
+}
+
+export function erpStaffTone(id: string) {
+  let tone = 0;
+  for (let index = 0; index < id.length; index += 1) tone = (tone + id.charCodeAt(index)) % 8;
+  return String(tone);
 }
