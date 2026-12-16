@@ -99,16 +99,28 @@ export async function readErpWork(firstDay: string, nextWeek: string, path: stri
       assigneeId: true,
       reviewerId: true,
       resultNote: true,
-      assignee: { select: { name: true } },
+      assignee: { select: { name: true, title: true } },
+      project: { select: { id: true, name: true } },
       reviewer: { select: { name: true, active: true, role: true } },
       estimateInquiry: { select: { id: true, lead: { select: { ownerId: true } } } },
       reviewEvents: { orderBy: { seq: "desc" }, select: { seq: true, action: true } },
     },
     orderBy: [{ dueDate: "asc" }, { id: "asc" }],
   });
+  const assignees = team ? await prisma.staff.findMany({
+    where: { active: true, role: { in: ["SUPER_ADMIN", "MANAGER", "EMPLOYEE"] } },
+    select: { id: true, name: true, title: true },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+  }) : [];
+  const viewerTitle = team ? "" : (await prisma.staff.findUnique({
+    where: { id: staff.id },
+    select: { title: true },
+  }))?.title ?? "";
   return {
     team,
     staff,
+    assignees,
+    viewerTitle,
     tasks: tasks.map(({ estimateInquiry, reviewEvents, ...task }) => ({
       ...task,
       linked: Boolean(estimateInquiry),
