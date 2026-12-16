@@ -745,7 +745,8 @@ button.calDay { width: 100%; font: inherit; color: inherit; cursor: pointer; }
   padding: 16px clamp(12px, 2vw, 24px) 32px;
   overflow-x: clip;
 }
-.workShell .menuButton { display: inline-flex; flex: none; white-space: nowrap; }
+.workShell .menuButton { display: inline-flex; flex: none; white-space: nowrap; cursor: pointer; }
+.workShell .menuButton:hover { background: var(--erp-soft); }
 .menuShort { display: none; }
 .workShell .nav { display: none; }
 .workLayout {
