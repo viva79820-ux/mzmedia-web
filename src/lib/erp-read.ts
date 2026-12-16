@@ -4,7 +4,7 @@ import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
 import type { Prisma, StaffRole } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
-import { erpReviewProgress } from "@/lib/erp-schedule";
+import { erpMonthWindow, erpReviewProgress } from "@/lib/erp-schedule";
 import { isManagerPlus } from "@/lib/os";
 import { getSessionStaff } from "@/lib/staff-auth";
 
@@ -99,7 +99,7 @@ export async function readErpWork(firstDay: string, nextWeek: string, path: stri
       assigneeId: true,
       reviewerId: true,
       resultNote: true,
-      assignee: { select: { name: true, title: true } },
+      assignee: { select: { name: true, title: true, department: true } },
       project: { select: { id: true, name: true } },
       reviewer: { select: { name: true, active: true, role: true } },
       estimateInquiry: { select: { id: true, lead: { select: { ownerId: true } } } },
@@ -109,18 +109,30 @@ export async function readErpWork(firstDay: string, nextWeek: string, path: stri
   });
   const assignees = team ? await prisma.staff.findMany({
     where: { active: true, role: { in: ["SUPER_ADMIN", "MANAGER", "EMPLOYEE"] } },
-    select: { id: true, name: true, title: true },
+    select: { id: true, name: true, title: true, department: true },
     orderBy: [{ name: "asc" }, { id: "asc" }],
   }) : [];
-  const viewerTitle = team ? "" : (await prisma.staff.findUnique({
+  const viewer = team ? null : await prisma.staff.findUnique({
     where: { id: staff.id },
-    select: { title: true },
-  }))?.title ?? "";
+    select: { title: true, department: true },
+  });
+  const month = erpMonthWindow(firstDay);
+  const monthCounts = month ? await prisma.task.groupBy({
+    by: ["assigneeId"],
+    where: {
+      dueDate: { gte: month.start, lt: month.end },
+      ...(team ? {} : { assigneeId: staff.id }),
+    },
+    _count: { _all: true },
+  }) : [];
   return {
     team,
     staff,
     assignees,
-    viewerTitle,
+    viewerTitle: viewer?.title ?? "",
+    viewerDepartment: viewer?.department ?? "",
+    monthLabel: month?.label ?? "",
+    monthCounts: monthCounts.flatMap((row) => row.assigneeId ? [{ id: row.assigneeId, count: row._count._all }] : []),
     tasks: tasks.map(({ estimateInquiry, reviewEvents, ...task }) => ({
       ...task,
       linked: Boolean(estimateInquiry),

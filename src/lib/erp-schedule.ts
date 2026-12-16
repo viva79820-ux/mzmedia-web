@@ -94,3 +94,19 @@ export function erpStaffTone(id: string) {
   for (let index = 0; index < id.length; index += 1) tone = (tone + id.charCodeAt(index)) % 8;
   return String(tone);
 }
+
+// Counts use the Monday of the visible week, so a week that crosses months stays on one label.
+export function erpMonthWindow(day: string) {
+  const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(day);
+  if (!match) return;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  if (month < 1 || month > 12 || year > 9999) return;
+  const nextYear = month === 12 ? year + 1 : year;
+  const nextMonth = month === 12 ? 1 : month + 1;
+  return {
+    start: `${match[1]}-${match[2]}-01`,
+    end: `${String(nextYear).padStart(4, "0")}-${String(nextMonth).padStart(2, "0")}-01`,
+    label: `${year}년 ${month}월`,
+  };
+}

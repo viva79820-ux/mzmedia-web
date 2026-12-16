@@ -577,7 +577,22 @@ button.calDay { width: 100%; font: inherit; color: inherit; cursor: pointer; }
 }
 .boardNav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .boardNav h2 { margin: 0; font-size: 18px; }
-.boardSummary { margin: 0; padding: 0 15px 10px; color: var(--erp-muted); }
+.boardSummary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 0 15px 12px;
+  color: #3e4d60;
+}
+.boardSummary p { margin: 0; }
+.boardSummary strong { color: #6048d0; }
+.boardSummary span { color: var(--erp-muted); }
+.weekDone { display: flex; align-items: center; gap: 8px; color: var(--erp-muted); font-size: 13px; }
+.weekMeter { display: block; width: 110px; height: 6px; overflow: hidden; border-radius: 8px; background: #e9ebf5; }
+.weekMeter span { display: block; height: 100%; background: #20a88a; }
 .boardScroll {
   max-width: 100%;
   min-width: 0;
@@ -622,11 +637,11 @@ button.calDay { width: 100%; font: inherit; color: inherit; cursor: pointer; }
 }
 .boardTable thead th:first-child { z-index: 3; background: #f8f9fb; }
 .boardTable tbody th { z-index: 1; }
-.boardTable thead th[data-today] { background: var(--erp-soft); color: var(--erp-blue); }
+.boardTable thead th[data-today] { background: #f1eeff; color: #5739e2; }
 .boardTable thead th[data-weekend="sat"] { color: #2d5f9a; }
 .boardTable thead th[data-weekend="sun"] { color: #9a3d4e; }
-.boardTable thead th[data-today][data-weekend] { color: var(--erp-blue); }
-.boardTable td[data-today] { background: #f4f7fd; }
+.boardTable thead th[data-today][data-weekend] { color: #5739e2; }
+.boardTable td[data-today] { background: #faf9ff; }
 .dayHead { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; }
 .todayNum {
   display: inline-grid;
@@ -634,7 +649,7 @@ button.calDay { width: 100%; font: inherit; color: inherit; cursor: pointer; }
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: var(--erp-blue);
+  background: #6749dd;
   color: #fff;
   font-weight: 750;
 }
@@ -654,21 +669,24 @@ button.calDay { width: 100%; font: inherit; color: inherit; cursor: pointer; }
   font-size: 13px;
   font-weight: 750;
 }
-.cellStack { display: grid; align-content: start; gap: 5px; min-width: 0; min-height: 72px; }
+.cellStack { display: grid; align-content: start; justify-items: start; gap: 5px; min-width: 0; min-height: 44px; }
 .cellAdd {
-  width: 100%;
+  width: 32px;
+  height: 32px;
   min-height: 32px;
-  padding: 4px 6px;
-  border: 1px dashed #b9c8dc;
-  border-radius: 6px;
-  background: #fff;
-  color: var(--erp-blue);
-  font-size: 12px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #858fa9;
+  font-size: 18px;
   font-weight: 700;
+  line-height: 1;
   cursor: pointer;
 }
-.cellStack:not(:has(.boardCard)) .cellAdd { min-height: 64px; }
-.cellAdd:hover { background: var(--erp-soft); }
+.cellStack:hover .cellAdd,
+.cellAdd:hover,
+.cellAdd:focus-visible { background: #e9e6fc; color: #6341d6; border-color: #e3ddfc; }
 .boardCard {
   display: grid;
   gap: 2px;
@@ -680,8 +698,9 @@ button.calDay { width: 100%; font: inherit; color: inherit; cursor: pointer; }
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
-.boardCard strong { font-weight: 700; }
+.boardCard strong { font-weight: 650; }
 .boardCard small { font-size: 11px; }
+.cardProject { color: inherit; font-size: 11px; font-weight: 750; }
 .boardCard[aria-current] { outline: 2px solid var(--erp-blue); outline-offset: 1px; }
 .boardCard[data-status="DONE"] { opacity: .72; }
 .boardCard[data-status="DONE"] strong { text-decoration: line-through; }
@@ -707,6 +726,122 @@ button.calDay { width: 100%; font: inherit; color: inherit; cursor: pointer; }
 .workAdd select { width: 100%; min-width: 0; max-width: 100%; }
 
 @media (max-width: 700px) {
+  .workShell .menuFull { display: none; }
+  .workShell .menuShort { display: inline; }
   .boardFilters label { flex-basis: 100%; }
   .boardNav h2 { flex-basis: 100%; }
+  .workFilters { width: 100%; }
+  .workFilters input,
+  .workFilters select { flex: 1 1 120px; width: auto; max-width: 100%; }
+  .workTools { width: 100%; }
+}
+
+.workShell .workspace {
+  width: 100%;
+  max-width: none;
+  padding: 16px clamp(12px, 2vw, 24px) 32px;
+  overflow-x: clip;
+}
+.workShell .menuButton { display: inline-flex; }
+.menuShort { display: none; }
+.workShell .nav { display: none; }
+.workLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+.workMain { display: grid; align-content: start; gap: 12px; min-width: 0; }
+.workMain h1 { font-size: 26px; letter-spacing: -.04em; }
+.workTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 16px;
+  min-width: 0;
+}
+.workTop p { margin-top: 4px; color: var(--erp-muted); font-size: 13px; }
+.workTools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+.workFilters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.workFilters input,
+.workFilters select {
+  width: 148px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 1px solid #d7dfe8;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-weight: 400;
+}
+.workFilters input { width: 180px; }
+.workAddButton { border-color: #6147dc; background: #6147dc; color: #fff; }
+.workAddButton:hover { background: #5138c4; }
+.staffRail {
+  min-width: 0;
+  border-radius: 14px;
+  background: #192039;
+  color: #d5dcf0;
+}
+.staffToggle {
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: #303957;
+  color: #fff;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.staffList { display: none; gap: 2px; padding: 12px 10px 14px; }
+.staffRail[data-open] .staffList { display: grid; }
+.staffMonth { margin: 4px 8px 8px; color: #98a3c3; font-size: 11px; font-weight: 700; }
+.staffList ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.staffLink {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 9px;
+  color: #d5dcf0;
+}
+.staffLink:hover,
+.staffLink[aria-current="page"] { background: #303957; color: #fff; }
+.staffLink[aria-current="page"] { box-shadow: inset 3px 0 #ab96ff; }
+.staffText { display: grid; min-width: 0; }
+.staffText strong,
+.staffText small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.staffText small { color: #a9b3ce; font-size: 11px; }
+.staffCount { margin-left: auto; color: #b8c2e3; font-size: 12px; font-style: normal; }
+.undated { border-top: 1px solid var(--erp-line); }
+.undated summary { padding: 10px 15px; color: #3e4d60; font-weight: 700; cursor: pointer; }
+.undatedBody { display: grid; gap: 8px; padding: 0 15px 12px; }
+.undatedRow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; min-width: 0; }
+.undatedRow > strong { flex: 0 1 96px; padding-top: 6px; }
+.undatedRow .boardCard { flex: 1 1 180px; }
+.workMain > .outside {
+  padding: 12px 15px 16px;
+  border: 1px solid var(--erp-line);
+  border-radius: 11px;
+  background: #fff;
+}
+
+@media (min-width: 1024px) {
+  .workShell .app { display: block; }
+  .workShell .nav { display: none; }
+  .workShell .menuButton { display: inline-flex; }
+  .workShell .drawer { display: block; }
+  .workLayout { grid-template-columns: 232px minmax(0, 1fr); align-items: start; }
+  .staffRail { position: sticky; top: 12px; max-height: calc(100dvh - 86px); overflow: auto; }
+  .staffToggle { display: none; }
+  .staffRail .staffList { display: grid; }
 }

@@ -30,6 +30,11 @@ export function ErpShell({
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const workBoard = pathname === "/erp/work";
+  const currentLink = [...erp, ...legacy.flatMap((group) => group.links)]
+    .filter((link) => active(pathname, link))
+    .sort((left, right) => right.href.length - left.href.length)[0];
+  const screenTitle = currentLink?.label ?? title;
 
   useEffect(() => {
     if (!open) return;
@@ -89,7 +94,7 @@ export function ErpShell({
   }
 
   return (
-    <div className={styles.frame}>
+    <div className={workBoard ? `${styles.frame} ${styles.workShell}` : styles.frame}>
       <header className={styles.top}>
         <button
           type="button"
@@ -98,13 +103,18 @@ export function ErpShell({
           aria-controls="erp-nav-drawer"
           onClick={() => setOpen(true)}
         >
-          메뉴
+          {workBoard ? (
+            <>
+              <span className={styles.menuFull}>ERP 메뉴</span>
+              <span className={styles.menuShort}>메뉴</span>
+            </>
+          ) : "메뉴"}
         </button>
         <Link href="/erp" className={styles.brand}>
           <Image src="/brand/mz-mark.webp" alt="" width={42} height={18} />
           <span>엠지미디어</span><strong>ERP</strong>
         </Link>
-        <p className={styles.screenTitle}>{title}</p>
+        <p className={styles.screenTitle}>{screenTitle}</p>
         <div className={styles.identity}>
           <strong>{staff.name}</strong>
           <span>{staff.roleLabel}</span>

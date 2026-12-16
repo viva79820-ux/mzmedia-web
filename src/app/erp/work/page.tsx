@@ -17,7 +17,7 @@ import { TASK_PRIORITY_LABEL, TASK_STATUS_LABEL } from "@/lib/os";
 import styles from "../erp.module.css";
 import TaskReviewForm from "./TaskReviewForm";
 import TaskReviewerForm from "./TaskReviewerForm";
-import WorkBoard, { type WorkCard, type WorkDay, type WorkRow } from "./WorkBoard";
+import WorkBoard, { type WorkCard, type WorkDay, type WorkPerson, type WorkRow } from "./WorkBoard";
 
 const weekdays = ["월", "화", "수", "목", "금", "토", "일"];
 const STATUSES = Object.keys(TASK_STATUS_LABEL) as TaskStatus[];
@@ -56,6 +56,10 @@ function one(value: string | string[] | undefined) {
   return typeof value === "string" ? value : undefined;
 }
 
+function roleLine(person: { department?: string; title: string }) {
+  return person.department?.trim() || person.title.trim();
+}
+
 type LoadedTask = Awaited<ReturnType<typeof readErpWork>>["tasks"][number];
 
 function placeTask(task: LoadedTask, visibleDays: string[], weekDays: Set<string>) {
@@ -87,7 +91,7 @@ export default async function ErpWorkPage({
   const previousWeek = isoDate(offsetDay(monday, -7));
   const nextMonday = offsetDay(monday, 7);
   const nextWeek = nextMonday.getUTCFullYear() <= 9999 ? isoDate(nextMonday) : undefined;
-  const { team, staff, assignees, viewerTitle, tasks } = await readErpWork(
+  const { team, staff, assignees, viewerTitle, viewerDepartment, monthLabel, monthCounts, tasks } = await readErpWork(
     isoDate(monday),
     nextWeek ?? "9999-12-32",
     erpWorkPath(week, taskId, weekend ? { weekend: true } : undefined),
@@ -118,12 +122,7 @@ export default async function ErpWorkPage({
     if (needle && !`${task.title}\n${task.project?.name ?? ""}`.toLocaleLowerCase("ko").includes(needle)) return false;
     return true;
   });
-  const visibleTasks = filtered.filter((task) => placeTask(task, visibleDays, weekDays) !== "hidden");
-  const selected = visibleTasks.find((task) => task.id === taskId)
-    ?? filtered.find((task) => task.id === taskId)
-    ?? visibleTasks.find((task) => placeTask(task, visibleDays, weekDays) === "day")
-    ?? visibleTasks.find((task) => placeTask(task, visibleDays, weekDays) === "undated")
-    ?? visibleTasks[0];
+  const selected = taskId ? tasks.find((task) => task.id === taskId) : undefined;
   const boardTasks = filtered.filter((task) => {
     const place = placeTask(task, visibleDays, weekDays);
     return place === "day" || place === "undated";
@@ -136,19 +135,24 @@ export default async function ErpWorkPage({
         ...assignees,
         ...[...new Map(tasks.flatMap((task) => {
           if (!task.assigneeId || assigneeIds.has(task.assigneeId) || !task.assignee) return [];
-          return [[task.assigneeId, { id: task.assigneeId, name: task.assignee.name, title: task.assignee.title }] as const];
+          return [[task.assigneeId, {
+            id: task.assigneeId,
+            name: task.assignee.name,
+            title: task.assignee.title,
+            department: task.assignee.department,
+          }] as const];
         })).values()].sort((left, right) => left.name.localeCompare(right.name, "ko")),
       ]).map((person) => ({
         id: person.id,
         name: person.name,
-        title: person.title.trim(),
+        title: roleLine(person),
         tone: erpStaffTone(person.id),
         assignable: assigneeIds.has(person.id),
       }))
     : [{
       id: staff.id,
       name: staff.name,
-      title: viewerTitle.trim(),
+      title: roleLine({ department: viewerDepartment, title: viewerTitle }),
       tone: erpStaffTone(staff.id),
       assignable: true,
     }];
@@ -178,10 +182,22 @@ export default async function ErpWorkPage({
     href: erpWorkPath(week, task.id, filters),
     current: task.id === selected?.id,
   }));
-  const datedCount = cards.filter((card) => card.dueDate).length;
-  const undatedCount = cards.filter((card) => !card.dueDate).length;
-  const who = !team ? staff.name : filters.assignee ? rows[0]?.name ?? "담당자" : "전체 담당자";
-  const summary = `${who} · 주간 일정 ${datedCount}건 · 날짜 미정 ${undatedCount}건`;
+  const monthMap = new Map(monthCounts.map((row) => [row.id, row.count]));
+  const roster = team
+    ? assignees
+    : [{ id: staff.id, name: staff.name, title: viewerTitle, department: viewerDepartment }];
+  const people: WorkPerson[] = roster.map((person) => ({
+    id: person.id,
+    name: person.name,
+    roleLine: roleLine(person),
+    tone: erpStaffTone(person.id),
+    monthCount: monthMap.get(person.id) ?? 0,
+    href: erpWorkPath(week, undefined, { ...filters, assignee: team ? person.id : undefined }),
+    current: team ? filters.assignee === person.id : true,
+  }));
+  const monthTotal = people.reduce((sum, person) => sum + person.monthCount, 0);
+  const allHref = erpWorkPath(week, undefined, { ...filters, assignee: undefined });
+  const scope = !team ? staff.name : filters.assignee ? people.find((person) => person.id === filters.assignee)?.name ?? "담당자" : "전체 담당자";
   const defaultDue = visibleDays.includes(today) ? today : visibleDays[0] ?? "";
   const defaultAssigneeId = filters.assignee
     || assignees.find((person) => person.id === staff.id)?.id
@@ -199,84 +215,52 @@ export default async function ErpWorkPage({
     ? (await readErpReviewerCandidates()).filter((candidate) => candidate.id !== selected.reviewerId) : [];
 
   return (
-    <>
-      <div className={styles.heading}>
-        <div>
-          <h1>업무일정표</h1>
-          <p>{team ? "담당자와 날짜로 보는 주간 배정" : "내 배정 업무와 마감 일정"}</p>
-        </div>
-      </div>
-      {team && (
-        <form className={styles.boardFilters} method="get" action="/erp/work">
-          {week ? <input type="hidden" name="week" value={week} /> : null}
-          {weekend ? <input type="hidden" name="weekend" value="1" /> : null}
-          <label>업무 검색
-            <input name="q" type="search" defaultValue={filters.q ?? ""} maxLength={80} />
-          </label>
-          <label>담당자
-            <select name="assignee" defaultValue={filters.assignee ?? ""}>
-              <option value="">전체 담당자</option>
-              {assignees.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-            </select>
-          </label>
-          <label>프로젝트
-            <select name="project" defaultValue={filters.project ?? ""}>
-              <option value="">전체 프로젝트</option>
-              {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
-            </select>
-          </label>
-          <label>상태
-            <select name="status" defaultValue={filters.status ?? ""}>
-              <option value="">모든 상태</option>
-              {STATUSES.map((status) => <option key={status} value={status}>{TASK_STATUS_LABEL[status]}</option>)}
-            </select>
-          </label>
-          <button className={styles.button} type="submit">적용</button>
-        </form>
-      )}
-      <section className={`${styles.card} ${styles.boardPanel}`} aria-labelledby="erp-week-title">
-        <WorkBoard
-          rows={rows}
-          days={days}
-          cards={cards}
-          summary={summary}
-          team={team}
-          assignees={assignees}
-          defaultDue={defaultDue}
-          defaultAssigneeId={defaultAssigneeId}
-          returnWeek={week}
-          filters={filters}
-          prevHref={parseErpDay(previousWeek) ? erpWorkPath(previousWeek, undefined, filters) : undefined}
-          nextHref={nextWeek ? erpWorkPath(nextWeek, undefined, filters) : undefined}
-          todayHref={erpWorkPath(undefined, undefined, todayFilters)}
-          weekendHref={erpWorkPath(week, taskId, { ...filters, weekend: !weekend })}
-          weekendOn={weekend}
-          range={range}
-        />
-        {outside.length > 0 && (
-          <div className={styles.outside}>
-            <h3>다른 주 미배정</h3>
-            <div className={styles.stack}>
-              {outside.map((task) => (
-                <Link
-                  key={task.id}
-                  href={erpWorkPath(task.dueDate.slice(0, 10), task.id, filters)}
-                  className={styles.task}
-                  aria-current={selected?.id === task.id ? "true" : undefined}
-                  prefetch={false}
-                >
-                  <strong>{task.title}</strong>
-                  <small>{task.dueDate.slice(0, 10)} · {statusLabel(task)}</small>
-                </Link>
-              ))}
-            </div>
+    <WorkBoard
+      rows={rows}
+      people={people}
+      days={days}
+      cards={cards}
+      team={team}
+      assignees={assignees}
+      projects={projects.map((project) => ({ value: project.id, label: project.name }))}
+      statuses={STATUSES.map((status) => ({ value: status, label: TASK_STATUS_LABEL[status] }))}
+      monthLabel={monthLabel}
+      monthTotal={monthTotal}
+      allHref={allHref}
+      defaultDue={defaultDue}
+      defaultAssigneeId={defaultAssigneeId}
+      returnWeek={week}
+      filters={filters}
+      prevHref={parseErpDay(previousWeek) ? erpWorkPath(previousWeek, undefined, filters) : undefined}
+      nextHref={nextWeek ? erpWorkPath(nextWeek, undefined, filters) : undefined}
+      todayHref={erpWorkPath(undefined, undefined, todayFilters)}
+      weekendHref={erpWorkPath(week, taskId, { ...filters, weekend: !weekend })}
+      weekendOn={weekend}
+      range={range}
+      scope={scope}
+    >
+      {outside.length > 0 && (
+        <div className={styles.outside}>
+          <h3>다른 주 미배정</h3>
+          <div className={styles.stack}>
+            {outside.map((task) => (
+              <Link
+                key={task.id}
+                href={erpWorkPath(task.dueDate.slice(0, 10), task.id, filters)}
+                className={styles.task}
+                aria-current={selected?.id === task.id ? "true" : undefined}
+                prefetch={false}
+              >
+                <strong>{task.title}</strong>
+                <small>{task.dueDate.slice(0, 10)} · {statusLabel(task)}</small>
+              </Link>
+            ))}
           </div>
-        )}
-      </section>
+        </div>
+      )}
+      {selected && (
       <section className={`${styles.card} ${styles.padded}`}>
         <h2>업무 상세</h2>
-        {selected ? (
-          <>
             <p className={styles.summary}>{selected.title}</p>
             <dl className={styles.facts}>
               <div><dt>담당자</dt><dd>{selected.assignee?.name ?? "미배정"}</dd></div>
@@ -326,9 +310,8 @@ export default async function ErpWorkPage({
               <TaskReviewerForm key={`reviewer-${selected.id}`} taskId={selected.id} lastSeq={selected.lastSeq} candidates={reviewerCandidates} />
             )}
             {selected.linked && <TaskReviewForm key={selected.id} taskId={selected.id} lastSeq={selected.lastSeq} actions={actions} />}
-          </>
-        ) : <p className={styles.muted}>표시할 업무가 없습니다.</p>}
       </section>
-    </>
+      )}
+    </WorkBoard>
   );
 }
