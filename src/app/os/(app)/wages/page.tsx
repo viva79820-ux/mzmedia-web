@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { WageBoard } from "@/components/WageBoard";
-import { canSeeAmounts } from "@/lib/os";
+import { pageAllowed } from "@/lib/erp-access";
 import { getSessionStaff } from "@/lib/staff-auth";
 import { koreaToday } from "@/lib/wages";
 
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default async function OsWagesPage() {
   const staff = await getSessionStaff();
   if (!staff) redirect("/os/login");
-  if (!canSeeAmounts(staff)) redirect("/os/calendar");
+  if (!(await pageAllowed(staff.role, "/os/wages"))) notFound();
   const today = koreaToday();
   return <WageBoard initialYear={today.year} initialMonth={today.month} />;
 }

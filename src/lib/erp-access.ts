@@ -59,7 +59,7 @@ function legacy(
   key: string,
   label: string,
   path: string,
-  menu: MenuGroup,
+  menu: MenuGroup | "erp",
   extra: Partial<PageDef> = {},
 ): PageDef {
   const { defaults, api, ...rest } = extra;
@@ -139,7 +139,7 @@ const PAGES: PageDef[] = [
   legacy(1170, "os-payments", "매출·입금", "/os/finance/payments", "돈", { roles: [SA], api: ["/api/os/payments"] }),
   legacy(1180, "os-costs", "비용·원가", "/os/finance/costs", "돈", { roles: [SA], api: ["/api/os/costs"] }),
   legacy(1190, "os-reports", "경영 리포트", "/os/reports", "돈", { roles: [SA], api: ["/api/os/reports"] }),
-  legacy(1200, "os-wages", "급여명세서", "/os/wages", "돈", {
+  legacy(72, "os-wages", "급여명세서", "/os/wages", "erp", {
     roles: [SA],
     api: ["/api/admin/wages", "/api/admin/workers"],
     lockOthersOff: true,
@@ -246,6 +246,10 @@ function checkRegistry() {
     if (!page?.lockOthersOff || !page.defaults.OWNER || page.defaults.MANAGER || page.defaults.STAFF) {
       throw new Error(`${key} must stay with the owner`);
     }
+  }
+  const payslip = PAGES.find((item) => item.key === "os-wages");
+  if (payslip?.menu !== "erp" || payslip.path !== "/os/wages" || payslip.label !== "급여명세서") {
+    throw new Error("the owner payslip must stay in the ERP menu");
   }
   for (const key of ["admin-orders", "admin-products", "admin-inquiries"]) {
     const page = PAGES.find((item) => item.key === key);
@@ -414,9 +418,11 @@ export async function shellFor(role: StaffRole, pathname: string) {
 
 export async function closedMenuPaths(role: StaffRole) {
   const overrides = await loadOverrides();
-  return PAGES.filter((page) => page.menu && page.menu !== "erp" && !groupVisible(page, role, overrides)).map(
-    (page) => page.path,
-  );
+  return PAGES.filter((page) => {
+    if (!page.menu || groupVisible(page, role, overrides)) return false;
+    if (page.menu === "erp" && page.key !== "os-wages") return false;
+    return true;
+  }).map((page) => page.path);
 }
 
 export type AccessCell = {

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/admin-auth";
+import { requirePayrollOwner } from "@/lib/admin-auth";
 import { prisma } from "@/lib/db";
 import { DEFAULT_HOURLY_WAGE } from "@/lib/wages";
 
@@ -27,7 +27,7 @@ function toWorker(w: {
 
 export async function PUT(request: Request, ctx: Ctx) {
   try {
-    await requireAdmin();
+    await requirePayrollOwner();
     const { id } = await ctx.params;
     const body = (await request.json().catch(() => ({}))) as {
       name?: string;
@@ -78,7 +78,7 @@ export async function PUT(request: Request, ctx: Ctx) {
 
 export async function DELETE(_request: Request, ctx: Ctx) {
   try {
-    await requireAdmin();
+    await requirePayrollOwner();
     const { id } = await ctx.params;
     await prisma.worker.delete({ where: { id } });
     return NextResponse.json({ ok: true });

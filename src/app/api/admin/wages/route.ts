@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/admin-auth";
+import { requirePayrollOwner } from "@/lib/admin-auth";
 import { prisma } from "@/lib/db";
 import { asHoursMap, DEFAULT_HOURLY_WAGE } from "@/lib/wages";
 
@@ -19,7 +19,7 @@ function parseYearMonth(yearRaw: unknown, monthRaw: unknown) {
 
 export async function GET(request: Request) {
   try {
-    await requireAdmin();
+    await requirePayrollOwner();
     const url = new URL(request.url);
     const workerId = String(url.searchParams.get("workerId") || "").trim();
     const parsed = parseYearMonth(
@@ -79,7 +79,7 @@ export async function GET(request: Request) {
 
 export async function PUT(request: Request) {
   try {
-    await requireAdmin();
+    await requirePayrollOwner();
     const body = (await request.json().catch(() => ({}))) as {
       workerId?: string;
       year?: number;

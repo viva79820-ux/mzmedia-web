@@ -90,3 +90,9 @@ export async function requireAdmin() {
     throw new Error("UNAUTHORIZED");
   }
 }
+
+export async function requirePayrollOwner() {
+  const staff = await getSessionStaff();
+  if (!staff || staff.role !== "SUPER_ADMIN") throw new Error("UNAUTHORIZED");
+  if (!(await apiAllowed(staff.role, "/api/admin/wages"))) throw new Error("UNAUTHORIZED");
+}

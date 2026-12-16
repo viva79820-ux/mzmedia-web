@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { AdminNav } from "@/components/AdminNav";
 import { WageBoard } from "@/components/WageBoard";
-import { isAdminAuthed } from "@/lib/admin-auth";
+import { pageAllowed } from "@/lib/erp-access";
+import { getSessionStaff } from "@/lib/staff-auth";
 import { koreaToday } from "@/lib/wages";
 
 export const metadata: Metadata = {
@@ -11,9 +12,8 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminWagesPage() {
-  if (!(await isAdminAuthed())) {
-    redirect("/admin");
-  }
+  const staff = await getSessionStaff();
+  if (!staff || !(await pageAllowed(staff.role, "/admin/wages"))) notFound();
 
   const today = koreaToday();
 

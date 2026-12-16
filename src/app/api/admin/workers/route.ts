@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/admin-auth";
+import { requirePayrollOwner } from "@/lib/admin-auth";
 import { prisma } from "@/lib/db";
 import { DEFAULT_HOURLY_WAGE } from "@/lib/wages";
 
@@ -11,7 +11,7 @@ function unauthorized() {
 
 export async function GET() {
   try {
-    await requireAdmin();
+    await requirePayrollOwner();
     const workers = await prisma.worker.findMany({
       orderBy: [{ name: "asc" }, { createdAt: "asc" }],
     });
@@ -34,7 +34,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    await requireAdmin();
+    await requirePayrollOwner();
     const body = (await request.json().catch(() => ({}))) as {
       name?: string;
       hourlyWage?: number;
