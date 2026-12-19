@@ -17,7 +17,7 @@ const pcLabels = { queued: "회사 PC 작업 대기", running: "회사 PC에서 
 
 type Turn = Reply & { id: string; speaker: "user" | "assistant" };
 
-export function OperationsAssistant() {
+export function OperationsAssistant({ embedded = false }: { embedded?: boolean } = {}) {
   const [prompt, setPrompt] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
@@ -74,11 +74,11 @@ export function OperationsAssistant() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 py-6 md:py-12">
-      <div>
+    <div className={embedded ? "flex min-w-0 flex-col gap-3" : "mx-auto flex w-full max-w-3xl flex-col gap-5 py-6 md:py-12"}>
+      {!embedded && <div>
         <h1 className="text-3xl font-bold tracking-tight text-ink">엠지몬에게 업무 지시</h1>
         <p className="mt-2 text-sm text-muted">납기 조회, 할 일 등록, 회사 PC의 KSERS 영상 작업 지시서 작성까지 대화에서 처리합니다.</p>
-      </div>
+      </div>}
       {turns.length === 0 && (
         <button type="button" onClick={() => send("오늘 납기와 지연된 작업 알려줘")}
           className="w-fit rounded-xl border border-line bg-white px-4 py-2.5 text-left text-sm hover:border-accent">

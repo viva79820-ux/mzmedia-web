@@ -99,7 +99,11 @@ function parked(
   };
 }
 
+export const OWNER_OFFICE = "/erp/agent-office";
+
 const PAGES: PageDef[] = [
+  { key: "erp-agent-office", label: "에이전트 오피스", path: OWNER_OFFICE, api: [], kind: "new", ready: true,
+    menu: "erp", order: 11, roles: [SA], defaults: OWNER_ONLY, lockOwner: true, lockOthersOff: true },
   { key: "erp-calendar", label: "근태 달력", path: "/erp/calendar", api: ["/api/erp/calendar"], kind: "new", ready: true, menu: "erp", order: 10, defaults: ALL },
   { key: "erp-journal", label: "업무일지", path: "/erp/journal", api: ["/api/erp/journal"], kind: "new", ready: true, menu: "erp", order: 15, defaults: ALL },
   { key: "erp-dashboard", label: "대시보드", path: "/erp/dashboard", api: ["/api/erp/dashboard"], kind: "new", ready: true, menu: "erp", order: 20, defaults: ALL },
@@ -383,6 +387,12 @@ function safeNext(value: string | null) {
   if (query && !/^[\w.&%=+-]{1,200}$/.test(query)) return null;
   const clean = path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
   return { path: clean, full: query ? `${clean}?${query}` : clean };
+}
+
+// Login only. Leave /erp and existing deep links on their original routes.
+export function staffLanding(role: StaffRole, next: string | null) {
+  if (role === SA && !next) return OWNER_OFFICE;
+  return loginDestination(role, next);
 }
 
 export async function loginDestination(role: StaffRole, next: string | null) {

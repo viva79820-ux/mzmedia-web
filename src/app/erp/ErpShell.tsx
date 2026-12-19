@@ -95,7 +95,7 @@ export function ErpShell({
 
   return (
     <div className={workBoard ? `${styles.frame} ${styles.workShell}` : styles.frame}>
-      <header className={styles.top}>
+      <header className={styles.top} data-owner-office={pathname === "/erp/agent-office" || undefined}>
         <button
           type="button"
           className={styles.menuButton}

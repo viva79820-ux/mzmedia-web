@@ -861,3 +861,11 @@ button.calDay { width: 100%; font: inherit; color: inherit; cursor: pointer; }
   .staffToggle { display: none; }
   .staffRail .staffList { display: grid; }
 }
+
+@media (max-width: 640px) {
+  .top[data-owner-office] { gap: 10px; flex-wrap: wrap; }
+  .top[data-owner-office] .screenTitle { display: none; }
+  .top[data-owner-office] .menuButton { flex: none; white-space: nowrap; }
+  .top[data-owner-office] .identity { margin-left: auto; gap: 7px; font-size: 12px; }
+  .top[data-owner-office] .brand span { display: none; }
+}

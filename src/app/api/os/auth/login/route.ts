@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 
-import { loginDestination } from "@/lib/erp-access";
+import { staffLanding } from "@/lib/erp-access";
 import { ensureSuperAdminSeeded } from "@/lib/os-seed";
 import {
   createStaffToken,
@@ -60,7 +60,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       ok: true,
-      next: await loginDestination(role, body.next ?? null),
+      next: await staffLanding(role, body.next ?? null),
       staff: {
         id: staff.id,
         username: staff.username,
