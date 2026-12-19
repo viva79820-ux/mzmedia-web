@@ -389,9 +389,9 @@ function safeNext(value: string | null) {
   return { path: clean, full: query ? `${clean}?${query}` : clean };
 }
 
-// Login only. Leave /erp and existing deep links on their original routes.
+// The owner enters through either the ERP root or staff login. Respect specific deep links.
 export function staffLanding(role: StaffRole, next: string | null) {
-  if (role === SA && !next) return OWNER_OFFICE;
+  if (role === SA && (!next || cleanPath(next) === "/erp")) return OWNER_OFFICE;
   return loginDestination(role, next);
 }
 
@@ -412,6 +412,7 @@ export async function shellFor(role: StaffRole, pathname: string) {
   const overrides = await loadOverrides();
   const links = PAGES.filter((page) => canOpen(page, role, overrides, true)).sort((a, b) => a.order - b.order);
   const erp = links.filter((page) => page.menu === "erp").map((page) => ({ href: page.path, label: page.label }));
+  if (role === SA) erp.sort((a, b) => Number(b.href === OWNER_OFFICE) - Number(a.href === OWNER_OFFICE));
   const legacy = MENU_GROUPS.map((group) => ({
     group,
     links: links

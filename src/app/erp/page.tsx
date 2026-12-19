@@ -1,4 +1,4 @@
-import { loginDestination } from "@/lib/erp-access";
+import { staffLanding } from "@/lib/erp-access";
 import { requireErpStaff } from "@/lib/erp-read";
 import { redirect } from "next/navigation";
 import styles from "./erp.module.css";
@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export default async function ErpPage() {
   const staff = await requireErpStaff("/erp");
-  const destination = await loginDestination(staff.role, null);
+  const destination = await staffLanding(staff.role, null);
   if (destination.startsWith("/erp/")) redirect(destination);
 
   return (
