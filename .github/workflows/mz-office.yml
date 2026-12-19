@@ -1,0 +1,47 @@
+name: MZ Office
+on:
+  schedule:
+    - cron: "0 22 * * *"
+    - cron: "0 0 * * 1-5"
+  push:
+    branches: [main]
+    paths: [".github/workflows/mz-office.yml"]
+  workflow_dispatch:
+    inputs:
+      job:
+        type: choice
+        options: [research, morning, sales]
+        default: research
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  run:
+    if: github.repository == 'viva79820-ux/mzmedia-web' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Request ERP processing
+        env:
+          EVENT: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+          SELECTED: ${{ inputs.job }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          job=research
+          if [[ "$EVENT" == "schedule" ]]; then
+            if [[ "$SCHEDULE" == "0 22 * * *" ]]; then job=morning; else job=sales; fi
+          elif [[ "$EVENT" == "workflow_dispatch" ]]; then
+            job="$SELECTED"
+          fi
+          for attempt in {1..16}; do
+            token=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mzmedia-office-$job" | jq -er .value)
+            echo "::add-mask::$token"
+            code=$(curl --max-time 70 -sS -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $token" -X POST "https://www.mzmedia.co.kr/api/cron/owner-office?job=$job") || code=000
+            echo "$job request $attempt HTTP $code"
+            if [[ "$code" == 200 ]]; then exit 0; fi
+            if [[ "$code" == 409 ]]; then exit 1; fi
+            sleep 30
+          done
+          exit 1
