@@ -1,14 +1,15 @@
 // The local MZ MEDIA office artwork. No local records or desktop credentials.
 export const xy = [
-  [70, 69],
-  [200, 69],
-  [330, 69],
-  [70, 129],
-  [200, 129],
-  [330, 129],
+  [105, 129],
+  [295, 129],
   [70, 189],
-  [200, 189],
   [330, 189],
+  [105, 249],
+  [200, 69],
+  [295, 249],
+  [105, 309],
+  [295, 309],
+  [200, 189],
 ] as const;
 export function paint(
   ctx: CanvasRenderingContext2D,
@@ -25,6 +26,7 @@ export function paint(
       "#e9adbf",
       "#93cfff",
       "#85d0b4",
+      "#69d8dc",
     ],
     dark = "#20344b",
     white = "#fffbea",
@@ -89,8 +91,8 @@ export function paint(
     rect(x + 6, y + 20, 3, 6, colors[i]);
   }
 
-  rect(0, 0, 400, 234, "#f1c897");
-  for (let y = 48; y < 234; y += 8) {
+  rect(0, 0, 400, 354, "#f1c897");
+  for (let y = 48; y < 354; y += 8) {
     rect(0, y, 400, 1, "#deb081");
     for (let x = y % 16 ? 0 : 20; x < 400; x += 40) {
       rect(x, y, 1, 8, "#dba77b");
@@ -191,7 +193,7 @@ export function paint(
     }
   }
   ctx.save();
-  ctx.translate(65, 64);
+  ctx.translate(0, 184);
   rect(184, 152, 32, 3, "#c69068");
   rect(190, 143, 19, 9, "#d58042");
   rect(192, 141, 14, 2, "#eea34d");
@@ -200,6 +202,6 @@ export function paint(
   rect(195, 139, 3, 4, "#d67d45");
   rect(187, 146, 3, 1, dark);
   rect(194, 146, 3, 1, dark);
-  rect(209, 146 + (frame % 3), 5, 3, "#995234");
+  rect(209, 146 + (frame % 3), 5, 3, "#995354");
   ctx.restore();
 }

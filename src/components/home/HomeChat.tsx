@@ -1,4 +1,5 @@
 "use client";
+import { CsFeedback } from "@/components/home/CsFeedback";
 
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -9,6 +10,8 @@ type Answer = {
   markdown: string;
   links: LinkItem[];
   needsInquiry: boolean;
+  context?: string;
+  feedbackId?: string;
 };
 
 type Turn = {
@@ -70,7 +73,10 @@ export function HomeChat() {
   const threadRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setShownSamples(pickSamples(samples, 3));
+    const id = requestAnimationFrame(() =>
+      setShownSamples(pickSamples(samples, 3)),
+    );
+    return () => cancelAnimationFrame(id);
   }, []);
 
   useEffect(() => {
@@ -89,7 +95,10 @@ export function HomeChat() {
     const history = turns
       .filter((turn) => turn.answer?.markdown)
       .slice(-6)
-      .map((turn) => ({ question: turn.question, answer: turn.answer?.markdown ?? "" }));
+      .map((turn) => ({
+        question: turn.question,
+        answer: turn.answer?.markdown ?? "",
+      }));
     const response = await fetch("/api/home/ask", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -101,7 +110,11 @@ export function HomeChat() {
       setError(body.error || "대답하지 못했습니다.");
       return;
     }
-    setTurns((current) => current.map((turn) => (turn.id === id ? { ...turn, answer: body } : turn)));
+    setTurns((current) =>
+      current.map((turn) =>
+        turn.id === id ? { ...turn, answer: body } : turn,
+      ),
+    );
   }
 
   function onSubmit(event: FormEvent) {
@@ -110,21 +123,40 @@ export function HomeChat() {
   }
 
   function onQuestionKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+    if (
+      event.key !== "Enter" ||
+      event.shiftKey ||
+      event.nativeEvent.isComposing
+    )
+      return;
     event.preventDefault();
     ask(message).catch(() => setError("대답하지 못했습니다."));
   }
 
   const started = turns.length > 0;
   const composer = (
-    <form className={started ? "shrink-0 border-t border-line bg-paper" : "w-full"} onSubmit={onSubmit}>
-      <div className={`mx-auto w-full max-w-3xl text-left ${started ? "px-4 py-3" : ""}`}>
+    <form
+      className={started ? "shrink-0 border-t border-line bg-paper" : "w-full"}
+      onSubmit={onSubmit}
+    >
+      <div
+        className={`mx-auto w-full max-w-3xl text-left ${started ? "px-4 py-3" : ""}`}
+      >
         {started ? (
-          <label htmlFor="home-question" className="mb-1 block text-xs font-semibold text-ink-soft">
+          <label
+            htmlFor="home-question"
+            className="mb-1 block text-xs font-semibold text-ink-soft"
+          >
             새 질문
           </label>
         ) : null}
-        <div className={started ? "flex items-center gap-2" : "flex items-center gap-3 rounded-2xl border border-line bg-white px-3 py-2"}>
+        <div
+          className={
+            started
+              ? "flex items-center gap-2"
+              : "flex items-center gap-3 rounded-2xl border border-line bg-white px-3 py-2"
+          }
+        >
           <textarea
             id="home-question"
             value={message}
@@ -132,16 +164,26 @@ export function HomeChat() {
             onKeyDown={onQuestionKeyDown}
             rows={started ? 2 : 1}
             placeholder="어떤 도움이 필요하신가요?"
-            className={started
-              ? "min-w-0 flex-1 resize-none rounded-2xl border border-line bg-white px-4 py-3 text-sm text-ink"
-              : "min-w-0 flex-1 resize-none bg-transparent px-2 py-3 text-sm text-ink outline-none"}
+            className={
+              started
+                ? "min-w-0 flex-1 resize-none rounded-2xl border border-line bg-white px-4 py-3 text-sm text-ink"
+                : "min-w-0 flex-1 resize-none bg-transparent px-2 py-3 text-sm text-ink outline-none"
+            }
           />
-          <button type="submit" disabled={busy} className="shrink-0 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
+          <button
+            type="submit"
+            disabled={busy}
+            className="shrink-0 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+          >
             {busy ? "검색 중" : "검색"}
           </button>
         </div>
       </div>
-      {error ? <p className="mx-auto w-full max-w-3xl px-4 pb-3 text-left text-sm text-red-700">{error}</p> : null}
+      {error ? (
+        <p className="mx-auto w-full max-w-3xl px-4 pb-3 text-left text-sm text-red-700">
+          {error}
+        </p>
+      ) : null}
     </form>
   );
 
@@ -151,7 +193,10 @@ export function HomeChat() {
         <div ref={threadRef} className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6">
             {turns.map((turn) => (
-              <div key={turn.id} className="flex w-full flex-col gap-3 text-left">
+              <div
+                key={turn.id}
+                className="flex w-full flex-col gap-3 text-left"
+              >
                 <article className="rounded-2xl bg-white px-4 py-3 text-sm leading-6 text-ink">
                   <b className="mb-1 block text-xs text-muted">고객</b>
                   {turn.question}
@@ -159,7 +204,10 @@ export function HomeChat() {
                 {turn.answer ? (
                   <article className="rounded-2xl border border-line bg-paper px-4 py-3 text-sm leading-6 text-ink">
                     <b className="mb-1 block text-xs text-muted">엠지미디어</b>
-                    <p className="whitespace-pre-wrap">{turn.answer.markdown}</p>
+                    <p className="whitespace-pre-wrap">
+                      {turn.answer.markdown}
+                    </p>
+                    <CsFeedback id={turn.answer.feedbackId} />
                     <div className="mt-3 flex flex-wrap gap-2">
                       {turn.answer.links.map((link) =>
                         /^https?:\/\//.test(link.href) ? (
@@ -173,26 +221,32 @@ export function HomeChat() {
                             {link.label}
                           </a>
                         ) : (
-                          <Link key={link.href} href={link.href} className="rounded-full border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink">
+                          <Link
+                            key={link.href}
+                            href={link.href}
+                            className="rounded-full border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink"
+                          >
                             {link.label}
                           </Link>
                         ),
                       )}
-                    {turn.answer.needsInquiry ? (
-                      <Link
-                        href={`/inquiries?question=${encodeURIComponent(turn.question)}`}
-                        className="rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-white"
-                      >
-                        1:1 문의
-                      </Link>
-                    ) : null}
-                  </div>
-                </article>
+                      {turn.answer.needsInquiry ? (
+                        <Link
+                          href={`/inquiries?question=${encodeURIComponent([turn.answer.context, turn.question].filter(Boolean).join(" · ").slice(0, 1200))}`}
+                          className="rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-white"
+                        >
+                          1:1 문의
+                        </Link>
+                      ) : null}
+                    </div>
+                  </article>
                 ) : null}
               </div>
             ))}
             <p className="text-center text-xs text-muted">
-              <Link href="/inquiries" className="underline">1:1 문의</Link>
+              <Link href="/inquiries" className="underline">
+                1:1 문의
+              </Link>
             </p>
           </div>
         </div>
@@ -200,8 +254,12 @@ export function HomeChat() {
         <div className="flex min-h-0 flex-1 items-center justify-center px-4">
           <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-5 text-center">
             <div>
-              <p className="text-sm font-semibold tracking-[0.16em] text-accent">MZ MEDIA</p>
-              <h1 className="mt-2 text-3xl font-bold tracking-tight text-ink md:text-4xl">비즈니스의 고민을 물어보세요</h1>
+              <p className="text-sm font-semibold tracking-[0.16em] text-accent">
+                MZ MEDIA
+              </p>
+              <h1 className="mt-2 text-3xl font-bold tracking-tight text-ink md:text-4xl">
+                비즈니스의 고민을 물어보세요
+              </h1>
               <p className="mt-3 text-sm leading-6 text-muted">
                 마케팅부터 영상·디자인·웹·앱 개발까지.
                 <br />
@@ -215,7 +273,9 @@ export function HomeChat() {
                   key={sample}
                   type="button"
                   className="rounded-full border border-line bg-white px-3 py-2 text-sm text-ink-soft hover:text-ink"
-                  onClick={() => ask(sample).catch(() => setError("대답하지 못했습니다."))}
+                  onClick={() =>
+                    ask(sample).catch(() => setError("대답하지 못했습니다."))
+                  }
                 >
                   {sample}
                 </button>

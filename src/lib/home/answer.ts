@@ -139,19 +139,7 @@ export type LearningCard = {
 };
 
 export function chooseStandards(rows: LearningCard[]) {
-  const chosen: Record<string, boolean> = {};
-  for (const row of rows) if (!row.locked) chosen[row.id] = false;
-  const eligible = rows.filter((row) => row.learnable && !row.locked);
-  const seen = new Set<string>();
-  for (const row of eligible) {
-    if (seen.has(row.id)) continue;
-    const group = eligible.filter((other) => cardsMatch(row.question, other.question));
-    for (const item of group) seen.add(item.id);
-    if (rows.some((item) => item.locked && cardsMatch(row.question, item.question)) || group.length < 3) continue;
-    const best = [...group].sort((left, right) => right.answer.length - left.answer.length)[0];
-    if (best) chosen[best.id] = true;
-  }
-  return chosen;
+ return Object.fromEntries(rows.map(r=>[r.id,Boolean(r.locked)]))
 }
 
 export function answerFromApproved(message: string, replies: HomeReply[]): HomeAnswer | null {

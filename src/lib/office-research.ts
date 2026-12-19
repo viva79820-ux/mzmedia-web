@@ -22,6 +22,7 @@ export type Issue = {
   date: string;
   sections: Section[];
   ideas: { name: string; body: string }[];
+  review?: string;
   analyzed: boolean;
 };
 const prefix = "research:v1:";
@@ -160,6 +161,7 @@ export async function research(date: string) {
     .slice(0, 3)
     .flatMap((x) => x.ideas?.map((y) => y.name + " · " + y.body) || []);
   const token = process.env.OPENAI_API_KEY?.trim();
+  const basic = issue.ideas;
   if (token) {
     try {
       const res = await fetch(
@@ -220,6 +222,39 @@ export async function research(date: string) {
     }
   }
 
+  const seen = new Set<string>();
+  for (const group of issue.sections) {
+    group.items = group.items.filter((a) => {
+      const id = a.title.toLowerCase().replace(/\s+/g, "");
+      if (
+        !id ||
+        seen.has(id) ||
+        !a.link.startsWith("https://news.google.com/") ||
+        !a.source
+      )
+        return false;
+      seen.add(id);
+      return true;
+    });
+  }
+  if (
+    issue.ideas.some(
+      (x) =>
+        x.body.split("|").length !== 3 ||
+        /https?:|[\w.]+@|01[016789]-?\d{3,4}-?\d{4}|매출.{0,8}보장/.test(
+          x.body,
+        ),
+    ) ||
+    new Set(issue.ideas.map((x) => x.body)).size !== 4
+  ) {
+    issue.ideas = basic;
+    issue.analyzed = false;
+  }
+  issue.review =
+    "기사 " +
+    seen.size +
+    "건 출처·중복 확인 · 4개 수업 형식 점검" +
+    (issue.analyzed ? "" : " · 기본안 사용");
   await prisma.osSetting.createMany({
     data: [{ key, value: JSON.stringify(issue) }],
     skipDuplicates: true,

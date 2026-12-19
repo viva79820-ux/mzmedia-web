@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
-import { answerFromApproved, answerHome } from "@/lib/home/answer";
-import { portfolioAnswer } from "@/lib/portfolio";
-import { lockedStandards, matchingMemory, promoteStandards, recordAsk } from "@/lib/home/asks";
-import { answerHomeWithModel } from "@/lib/home/model";
-import { answeredReplies } from "@/lib/home/store";
+import { recordAsk } from "@/lib/home/asks";
+import { respond } from "@/lib/home/cs-router";
+import { version } from "@/lib/home/cs";
+import { prisma } from "@/lib/db";
+import { randomUUID } from "node:crypto";
+import { cookies } from "next/headers";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,47 +30,79 @@ export async function POST(request: Request) {
     message?: string;
     history?: { question?: string; answer?: string }[];
   } | null;
-  const message = body?.message?.trim() ?? "";
+  const message = typeof body?.message === "string" ? body.message.trim() : "";
   const history = (Array.isArray(body?.history) ? body.history : [])
     .slice(-6)
     .flatMap((item) => {
-      const question = item?.question?.trim().slice(0, 500) ?? "";
-      const answer = item?.answer?.trim().slice(0, 800) ?? "";
+      const question =
+        typeof item?.question === "string"
+          ? item.question.trim().slice(0, 500)
+          : "";
+      const answer =
+        typeof item?.answer === "string"
+          ? item.answer.trim().slice(0, 800)
+          : "";
       return question && answer ? [{ question, answer }] : [];
     });
   if (message.length < 2 || message.length > 800) {
-    return NextResponse.json({ error: "질문은 2자 이상 800자 이하로 적어 주세요." }, { status: 400 });
+    return NextResponse.json(
+      { error: "질문은 2자 이상 800자 이하로 적어 주세요." },
+      { status: 400 },
+    );
   }
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  const ip =
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
   if (!allowQuestion(ip)) {
-    return NextResponse.json({ error: "질문이 너무 빠릅니다. 잠시 후 다시 검색해 주세요." }, { status: 429 });
+    return NextResponse.json(
+      { error: "질문이 너무 빠릅니다. 잠시 후 다시 검색해 주세요." },
+      { status: 429 },
+    );
   }
 
-  const portfolio = portfolioAnswer(message);
-  if (portfolio) {
-    await recordAsk({ question: message, answer: portfolio.markdown, needsInquiry: portfolio.needsInquiry }).catch(() => undefined);
-    await promoteStandards().catch(() => undefined);
-    return NextResponse.json(portfolio);
+  const answer = await respond(
+    message,
+    history.map((x) => x.question),
+  );
+  const jar = await cookies();
+  const old = jar.get("mz_cs")?.value;
+  const session =
+    history.length && old && /^[a-f0-9-]{36}$/.test(old) ? old : randomUUID();
+  if (!history.length || !old)
+    jar.set("mz_cs", session, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 1800,
+      path: "/api/home/ask",
+    });
+  const row = await recordAsk({
+    question: message,
+    answer: answer.markdown,
+    needsInquiry: answer.needsInquiry,
+  }).catch(() => null);
+  if (row && process.env.DATABASE_URL) {
+    const { intent, source, gap } = answer;
+    await prisma.osSetting
+      .create({
+        data: {
+          key: "cs:trace:" + row.id,
+          value: JSON.stringify({
+            session,
+            at: row.createdAt,
+            version,
+            intent,
+            source,
+            gap,
+            corrected: /말고|아니라|아니요/.test(message),
+          }),
+        },
+      })
+      .catch(() => console.error("CS trace failed"));
   }
-
-  const [replies, locked, memory] = await Promise.all([
-    answeredReplies(),
-    lockedStandards(message).catch(() => []),
-    matchingMemory(message).catch(() => []),
-  ]);
-  const learned = answerFromApproved(message, locked);
-  const fallback = learned ?? answerHome(message, replies);
-  let answer = fallback;
-  if (!learned) {
-    try {
-      const modeled = await answerHomeWithModel(message, memory, history);
-      if ("answer" in modeled) answer = modeled.answer;
-      else if (modeled.status) console.error(`home model status ${modeled.status}`);
-    } catch {
-      answer = fallback;
-    }
-  }
-  await recordAsk({ question: message, answer: answer.markdown, needsInquiry: answer.needsInquiry }).catch(() => undefined);
-  await promoteStandards().catch(() => undefined);
-  return NextResponse.json(answer);
+  return NextResponse.json(
+    { ...answer, feedbackId: process.env.DATABASE_URL ? row?.id : undefined },
+    {
+      headers: { "Cache-Control": "private, no-store" },
+    },
+  );
 }

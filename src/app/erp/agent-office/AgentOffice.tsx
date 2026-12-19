@@ -16,8 +16,9 @@ const names = [
   "선임마케터",
   "선임개발자",
   "선임사무원",
+  "선임연구원",
 ];
-const labels = ["오피스", "실장 대화", "결재"];
+const labels = ["오피스", "컨설턴트", "결재"];
 const icons = [
   "M3 21V4h12v17M15 10h6v11H2M7 8h4M7 12h4M8 21v5",
   "M4 4h16v13H10l-6 4V4zm4 5h8m-8 4h5",
@@ -41,13 +42,13 @@ export function AgentOffice({
 }) {
   const [data, update] = useState<Data>(),
     [page, setPage] = useState(0),
-    [person, choose] = useState(0),
+    [person, choose] = useState(5),
     [msg, say] = useState(""),
     [busy, lock] = useState(false),
     [questions, write] = useState(["", ""]),
     [opinions, comment] = useState<Record<string, string>>({});
   const canvas = useRef<HTMLCanvasElement>(null);
-  const role = person === 1 ? 1 : 0;
+  const role = 0;
   const refresh = useCallback(async () => {
     try {
       const r = await fetch(api, { cache: "no-store" });
@@ -86,7 +87,7 @@ export function AgentOffice({
     window.scrollTo(0, 0);
   }
   function talk(i: number) {
-    if (i >= 4) {
+    if (i === 4 || (i >= 6 && i <= 8)) {
       location.assign(
         i === 4 ? "/erp/research" : "/erp/research?view=ideas&track=" + (i - 5),
       );
@@ -144,6 +145,8 @@ export function AgentOffice({
     "콘텐츠 마케터 · 기획과 분석",
     "개발자 · 개발과 품질 관리",
     "사무직 · 문서와 행정 실무",
+    notes.find((n) => n.title.includes("선임연구원"))?.body ||
+      "뉴스·교육 자료 품질 검수",
   ];
   const live = data?.fresh;
   const state =
@@ -289,55 +292,89 @@ export function AgentOffice({
               <canvas
                 ref={canvas}
                 width={400}
-                height={234}
+                height={354}
                 aria-label="MZ MEDIA 픽셀 오피스"
               />
               {xy.map(([x, y], i) => (
                 <button
                   key={i}
                   onClick={() => talk(i)}
-                  style={{ left: x / 4 + "%", top: y / 2.34 + "%" }}
+                  style={{ left: x / 4 + "%", top: y / 3.54 + "%" }}
                 >
                   {names[i]}
                 </button>
               ))}
             </div>
             <div className={s.people}>
-              <h2>지금 맡은 일</h2>
-              {names.map((name, i) => (
-                <button key={name} onClick={() => talk(i)}>
-                  <i
-                    style={{
-                      backgroundColor: [
-                        "#4896ff",
-                        "#20ba92",
-                        "#ed853d",
-                        "#a778f3",
-                        "#fc7298",
-                        "#f5c34b",
-                        "#e9adbf",
-                        "#93cfff",
-                        "#85d0b4",
-                      ][i],
-                    }}
-                  >
-                    {["운", "행", "제", "CS", "뉴", "컨", "마", "개", "사"][i]}
-                  </i>
-                  <span>
-                    {name}
-                    <small>{work[i]}</small>
-                  </span>
-                  <em>
-                    {i >= 5
-                      ? "수업 보기"
-                      : i === 4
-                        ? "기사 보기"
-                        : i < 2
+              <h2>조직과 담당 업무</h2>
+              <div className={s.org}>
+                <b>대표</b>
+                <span>컨설턴트와 대화 · 최종 결재</span>
+                <b>컨설턴트</b>
+                <span>운영실장 · 행정실장 총괄</span>
+                <b>운영실장</b>
+                <span>CS 담당 · 제안서 담당 · 선임연구원</span>
+                <b>선임연구원</b>
+                <span>뉴스 연구원 · 선임마케터 · 선임개발자</span>
+                <b>행정실장</b>
+                <span>선임사무원 · 입금과 증빙 관리</span>
+              </div>
+              <Link className={s.study} href="/erp/research?view=ideas&track=0">
+                컨설턴트의 대표 전용 수업
+              </Link>
+              {[5, 0, 1, 3, 2, 9, 4, 6, 7, 8]
+                .map((i) => names[i])
+                .map((name) => {
+                  const i = names.indexOf(name);
+                  return (
+                    <button key={name} onClick={() => talk(i)}>
+                      <i
+                        style={{
+                          backgroundColor: [
+                            "#4896ff",
+                            "#20ba92",
+                            "#ed853d",
+                            "#a778f3",
+                            "#fc7298",
+                            "#f5c34b",
+                            "#e9adbf",
+                            "#93cfff",
+                            "#85d0b4",
+                            "#69d8dc",
+                          ][i],
+                        }}
+                      >
+                        {
+                          [
+                            "운",
+                            "행",
+                            "제",
+                            "CS",
+                            "뉴",
+                            "컨",
+                            "마",
+                            "개",
+                            "사",
+                            "연",
+                          ][i]
+                        }
+                      </i>
+                      <span>
+                        {name}
+                        <small>{work[i]}</small>
+                      </span>
+                      <em>
+                        {i === 5
                           ? "대화"
-                          : "실장 경유"}
-                  </em>
-                </button>
-              ))}
+                          : i === 4
+                            ? "기사 보기"
+                            : i >= 6 && i <= 8
+                              ? "수업 보기"
+                              : "컨설턴트 경유"}
+                      </em>
+                    </button>
+                  );
+                })}
             </div>
           </article>
           <article>
@@ -351,6 +388,17 @@ export function AgentOffice({
             {data && (
               <details>
                 <summary>자동 업무 설정</summary>
+                {data.canUndo && (
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      if (confirm("최근 CS 표현 자동 개선을 되돌릴까요?"))
+                        void post({ action: "rollback" });
+                    }}
+                  >
+                    CS 자동 개선 되돌리기
+                  </button>
+                )}
                 <p>
                   07시 문의 점검·뉴스클리핑·업무 보고 · 평일 09시 영업 점검 ·
                   표준 회신안 준비
@@ -377,24 +425,20 @@ export function AgentOffice({
         {page === 1 && (
           <>
             <div className={s.row}>
-              {names.slice(0, 2).map((n, i) => (
-                <button
-                  key={n}
-                  aria-pressed={role === i}
-                  onClick={() => choose(i)}
-                >
-                  {n}
-                </button>
-              ))}
+              <b>대표 전용 · 컨설턴트</b>
+              <Link href="/erp/research?view=ideas&track=0">대표 수업</Link>
             </div>
-            {person > 1 && (
-              <p>{names[person]} 관련 업무는 운영실장을 통해 소통합니다.</p>
+            {person !== 5 && (
+              <div className={s.row}>
+                <span>{names[person]} 관련 상담</span>
+                <button onClick={() => choose(5)}>주제 해제</button>
+              </div>
             )}
             <article>
               <textarea
                 maxLength={4000}
                 rows={3}
-                placeholder={names[role] + "에게 질문하거나 초안을 요청하세요"}
+                placeholder={names[5] + "에게 질문하거나 초안을 요청하세요"}
                 aria-label="대화 입력"
                 value={questions[role]}
                 disabled={busy}
@@ -413,7 +457,7 @@ export function AgentOffice({
                       action: "ask",
                       role,
                       text:
-                        (person > 1 ? "[" + names[person] + "] " : "") +
+                        (person !== 5 ? "[" + names[person] + "] " : "") +
                         questions[role],
                     })
                   )
@@ -427,7 +471,13 @@ export function AgentOffice({
               </small>
             </article>
             {notes
-              .filter((n) => n.role === role)
+              .filter(
+                (n) =>
+                  !n.by ||
+                  n.role === 2 ||
+                  n.question ||
+                  n.title === "대표 설정",
+              )
               .map((n, i) => (
                 <article key={i}>
                   {n.question && <blockquote>{n.question}</blockquote>}

@@ -9,7 +9,6 @@ import {
   displayHours,
   formatHours,
   money,
-  parseHours,
   parseMoney,
   shiftMonth,
   summarizeMonth,
@@ -20,6 +19,14 @@ import {
   type WorkerRecord,
 } from "@/lib/wages";
 
+import {
+  applyEntries,
+  clock,
+  emptyEntry,
+  paid,
+  parseDuration,
+  type ValueUp,
+} from "@/lib/wage-entry";
 export function WageBoard({
   initialYear,
   initialMonth,
@@ -36,13 +43,24 @@ export function WageBoard({
   const [hourlyWage, setHourlyWage] = useState(DEFAULT_HOURLY_WAGE);
   const [wageDraft, setWageDraft] = useState(money(DEFAULT_HOURLY_WAGE));
   const [holidayPayEnabled, setHolidayPayEnabled] = useState(true);
-  const [hoursByDate, setHoursByDate] = useState<HoursByDate>({});
+  const [legacy, setHoursByDate] = useState<HoursByDate>({});
+  const [valueUp, setValueUp] = useState<ValueUp>(emptyEntry);
+  const hoursByDate = useMemo(
+    () => applyEntries(legacy, valueUp),
+    [legacy, valueUp],
+  );
+  const losses = Object.values(valueUp.entries).reduce(
+    (n, r) => n + paid(r, valueUp.full).loss,
+    0,
+  );
+  const serial = useRef(Promise.resolve());
+  const loadId = useRef(0);
   const [memo, setMemo] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [newName, setNewName] = useState("");
   const [toast, setToast] = useState("");
   const [loading, setLoading] = useState(false);
-  const saveTimer = useRef<number>(0);
+
   const skipSave = useRef(true);
 
   const weeks = useMemo(() => weeksOfMonth(year, month), [year, month]);
@@ -64,6 +82,7 @@ export function WageBoard({
     setWageDraft(money(sheet.hourlyWage));
     setHolidayPayEnabled(sheet.holidayPayEnabled);
     setHoursByDate(asHoursMap(sheet.hoursByDate));
+    setValueUp(sheet.valueUp ?? emptyEntry());
     setMemo(sheet.memo || "");
     setDrafts({});
   }, []);
@@ -82,8 +101,10 @@ export function WageBoard({
 
   const loadSheet = useCallback(
     async (id: string, y: number, m: number) => {
+      const requestId = ++loadId.current;
       setLoading(true);
       try {
+        await serial.current;
         const res = await fetch(
           `/api/admin/wages?workerId=${encodeURIComponent(id)}&year=${y}&month=${m}`,
         );
@@ -96,19 +117,20 @@ export function WageBoard({
           worker: WorkerRecord;
           sheet: WageSheet;
         };
-        applySheet(data.worker, data.sheet);
+        if (requestId === loadId.current) applySheet(data.worker, data.sheet);
         setWorkers((prev) =>
           prev.map((w) => (w.id === data.worker.id ? data.worker : w)),
         );
       } finally {
-        setLoading(false);
+        if (requestId === loadId.current) setLoading(false);
       }
     },
     [applySheet, router],
   );
 
   useEffect(() => {
-    loadWorkers()
+    void Promise.resolve()
+      .then(loadWorkers)
       .then((list) => {
         if (list[0]) {
           setWorkerId(list[0].id);
@@ -123,7 +145,9 @@ export function WageBoard({
 
   useEffect(() => {
     if (!workerId) return;
-    loadSheet(workerId, year, month).catch((e: Error) => showToast(e.message));
+    void Promise.resolve()
+      .then(() => loadSheet(workerId, year, month))
+      .catch((e: Error) => showToast(e.message));
   }, [workerId, year, month, loadSheet, showToast]);
 
   const persist = useCallback(
@@ -132,6 +156,7 @@ export function WageBoard({
       hourlyWage: number;
       holidayPayEnabled: boolean;
       hoursByDate: HoursByDate;
+      valueUp: ValueUp;
       memo: string;
     }) => {
       if (!workerId) return;
@@ -163,12 +188,12 @@ export function WageBoard({
     hourlyWage: number;
     holidayPayEnabled: boolean;
     hoursByDate: HoursByDate;
+    valueUp: ValueUp;
     memo: string;
   }) {
-    window.clearTimeout(saveTimer.current);
-    saveTimer.current = window.setTimeout(() => {
-      persist(next).catch((e: Error) => showToast(e.message));
-    }, 350);
+    serial.current = serial.current
+      .then(() => persist(next))
+      .catch((e: Error) => showToast(e.message));
   }
 
   useEffect(() => {
@@ -182,10 +207,19 @@ export function WageBoard({
       hourlyWage,
       holidayPayEnabled,
       hoursByDate,
+      valueUp,
       memo,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name, hourlyWage, holidayPayEnabled, hoursByDate, memo, workerId]);
+  }, [
+    name,
+    hourlyWage,
+    holidayPayEnabled,
+    hoursByDate,
+    valueUp,
+    memo,
+    workerId,
+  ]);
 
   async function addWorker() {
     const trimmed = newName.trim();
@@ -237,12 +271,38 @@ export function WageBoard({
     setWageDraft(money(value));
   }
 
-  function setDayHours(ymd: string, hours: number) {
+  function commitDay(date: string, raw: string) {
+    const minutes = parseDuration(raw, valueUp.clockDot);
+    if (minutes === null) {
+      showToast(
+        "시간을 4:30처럼 입력하세요. 잘못된 입력은 저장되지 않았습니다.",
+      );
+      return;
+    }
     setHoursByDate((prev) => {
       const next = { ...prev };
-      if (hours > 0) next[ymd] = hours;
-      else delete next[ymd];
+      delete next[date];
       return next;
+    });
+    setValueUp((prev) => {
+      const entries = { ...prev.entries };
+      if (minutes)
+        entries[date] = {
+          minutes,
+          noBreak: entries[date]?.noBreak ?? false,
+          exact: entries[date]?.exact ?? false,
+        };
+      else delete entries[date];
+      return { ...prev, entries };
+    });
+  }
+  function flags(date: string, field: "noBreak" | "exact") {
+    setValueUp((prev) => {
+      const row = prev.entries[date];
+      return {
+        ...prev,
+        entries: { ...prev.entries, [date]: { ...row, [field]: !row[field] } },
+      };
     });
   }
 
@@ -400,6 +460,55 @@ export function WageBoard({
                 </button>
               </div>
 
+              <fieldset
+                disabled={loading}
+                className="rounded-2xl border border-line bg-white p-4 text-sm"
+              >
+                <legend className="px-1 font-bold">가치업 근무시간</legend>
+                <label className="mr-5 inline-flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={valueUp.full}
+                    onChange={(e) =>
+                      setValueUp({ ...valueUp, full: e.target.checked })
+                    }
+                  />
+                  풀타이머 · 하루 휴게 1시간 제외
+                </label>
+                <label>
+                  숫자 형식{" "}
+                  <select
+                    className="rounded border p-2"
+                    value={valueUp.clockDot ? "clock" : "decimal"}
+                    onChange={(e) =>
+                      setValueUp({
+                        ...valueUp,
+                        clockDot: e.target.value === "clock",
+                      })
+                    }
+                  >
+                    <option value="clock">시.분 (4.30 = 4시간 30분)</option>
+                    <option value="decimal">
+                      소수 시간 (4.5 = 4시간 30분)
+                    </option>
+                  </select>
+                </label>
+                <p className="mt-2">
+                  하루 총시간을 4:30 또는 4시간 30분으로 입력하세요. 휴게 제외
+                  후 29분까지 내림, 30분부터 올림합니다. 기존 저장값은 다시
+                  입력하기 전까지 유지됩니다.
+                </p>
+                <p>
+                  이미 휴게시간을 뺐거나 쉬지 못한 날에는 ‘공제 안 함’을
+                  선택하세요. 분 단위 정산이 필요하면 ‘실시간’을 선택하세요.
+                </p>
+                {losses > 0 && (
+                  <p role="alert" className="mt-2 font-bold text-amber-800">
+                    내림으로 줄어든 시간 {losses}분 · 실제 근로분과 급여를 지급
+                    전에 확인하세요.
+                  </p>
+                )}
+              </fieldset>
               <div className="overflow-auto rounded-3xl border border-line bg-white shadow-[0_16px_40px_rgba(16,20,26,0.05)]">
                 <table className="min-w-[920px] w-full border-collapse text-center text-sm">
                   <thead>
@@ -438,17 +547,24 @@ export function WageBoard({
                               }`}
                             >
                               {day.inMonth ? (
-                                <label className="block">
+                                <div className="block">
                                   <span className="block text-[10px] text-muted">
                                     {day.day}
                                   </span>
                                   <input
                                     type="text"
-                                    inputMode="decimal"
+                                    inputMode="text"
+                                    disabled={loading}
                                     aria-label={`${month}월 ${day.day}일 근로시간`}
                                     value={
                                       drafts[day.ymd] ??
-                                      formatHours(hoursByDate[day.ymd] || 0)
+                                      (valueUp.entries[day.ymd]
+                                        ? clock(
+                                            valueUp.entries[day.ymd].minutes,
+                                          )
+                                        : formatHours(
+                                            hoursByDate[day.ymd] || 0,
+                                          ))
                                     }
                                     onChange={(e) =>
                                       setDrafts((prev) => ({
@@ -458,10 +574,11 @@ export function WageBoard({
                                     }
                                     onFocus={(e) => e.currentTarget.select()}
                                     onBlur={(e) => {
-                                      const hours = parseHours(
-                                        e.currentTarget.value,
-                                      );
-                                      setDayHours(day.ymd, hours);
+                                      if (Object.hasOwn(drafts, day.ymd))
+                                        commitDay(
+                                          day.ymd,
+                                          e.currentTarget.value,
+                                        );
                                       setDrafts((prev) => {
                                         const next = { ...prev };
                                         delete next[day.ymd];
@@ -470,7 +587,49 @@ export function WageBoard({
                                     }}
                                     className="h-9 w-full rounded-lg bg-transparent text-center tabular-nums outline-none focus:bg-[#fff59d]"
                                   />
-                                </label>
+                                  {valueUp.entries[day.ymd] ? (
+                                    <div className="text-[11px] leading-5">
+                                      <strong className="block text-teal-800">
+                                        휴게{" "}
+                                        {
+                                          paid(
+                                            valueUp.entries[day.ymd],
+                                            valueUp.full,
+                                          ).rest
+                                        }
+                                        분 · {hoursByDate[day.ymd] || 0}시간
+                                      </strong>
+                                      {valueUp.full && (
+                                        <label className="block">
+                                          <input
+                                            type="checkbox"
+                                            checked={
+                                              valueUp.entries[day.ymd].noBreak
+                                            }
+                                            onChange={() =>
+                                              flags(day.ymd, "noBreak")
+                                            }
+                                          />{" "}
+                                          공제 안 함
+                                        </label>
+                                      )}
+                                      <label>
+                                        <input
+                                          type="checkbox"
+                                          checked={
+                                            valueUp.entries[day.ymd].exact
+                                          }
+                                          onChange={() =>
+                                            flags(day.ymd, "exact")
+                                          }
+                                        />{" "}
+                                        실시간
+                                      </label>
+                                    </div>
+                                  ) : hoursByDate[day.ymd] ? (
+                                    <small>기존 인정시간</small>
+                                  ) : null}
+                                </div>
                               ) : (
                                 <span className="block py-3 text-[10px] text-muted/50">
                                   {day.day}

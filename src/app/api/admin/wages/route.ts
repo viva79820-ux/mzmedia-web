@@ -1,3 +1,4 @@
+import { applyEntries, readEntry, emptyEntry } from "@/lib/wage-entry";
 import { NextResponse } from "next/server";
 import { requirePayrollOwner } from "@/lib/admin-auth";
 import { prisma } from "@/lib/db";
@@ -51,6 +52,22 @@ export async function GET(request: Request) {
       },
     });
 
+    const saved = readEntry(
+      (sheet?.hoursByDate as Record<string, unknown> | null)?.__valueUp,
+      parsed.year,
+      parsed.month,
+    );
+    const valueUp = saved ?? emptyEntry();
+    if (!saved) {
+      const pref = await prisma.osSetting.findUnique({
+        where: { key: "payroll:entry:" + workerId },
+      });
+      if (pref) {
+        const v = JSON.parse(pref.value);
+        valueUp.full = v.full === true;
+        valueUp.clockDot = v.clockDot !== false;
+      }
+    }
     return NextResponse.json({
       worker: {
         id: worker.id,
@@ -65,6 +82,7 @@ export async function GET(request: Request) {
         hourlyWage: sheet?.hourlyWage ?? worker.hourlyWage,
         holidayPayEnabled: sheet?.holidayPayEnabled ?? worker.holidayPayEnabled,
         hoursByDate: asHoursMap(sheet?.hoursByDate),
+        valueUp,
         memo: sheet?.memo ?? "",
       },
     });
@@ -87,6 +105,7 @@ export async function PUT(request: Request) {
       hourlyWage?: number;
       holidayPayEnabled?: boolean;
       hoursByDate?: unknown;
+      valueUp?: unknown;
       memo?: string;
       name?: string;
     };
@@ -116,7 +135,20 @@ export async function PUT(request: Request) {
       typeof body.holidayPayEnabled === "boolean"
         ? body.holidayPayEnabled
         : worker.holidayPayEnabled;
-    const hoursByDate = asHoursMap(body.hoursByDate);
+    const v = readEntry(body.valueUp, parsed.year, parsed.month);
+    if (!v)
+      return NextResponse.json(
+        { ok: false, message: "새로고침 후 시간을 확인해 주세요." },
+        { status: 400 },
+      );
+    const hoursByDate = {
+      ...applyEntries(asHoursMap(body.hoursByDate), v),
+      __valueUp: v,
+    };
+    const pref = {
+      key: "payroll:entry:" + workerId,
+      value: JSON.stringify({ full: v.full, clockDot: v.clockDot }),
+    };
     const memo = typeof body.memo === "string" ? body.memo : "";
     const name =
       typeof body.name === "string" && body.name.trim()
@@ -148,6 +180,11 @@ export async function PUT(request: Request) {
           memo,
         },
       }),
+      prisma.osSetting.upsert({
+        where: { key: pref.key },
+        create: pref,
+        update: { value: pref.value },
+      }),
       prisma.worker.update({
         where: { id: workerId },
         data: { name, hourlyWage, holidayPayEnabled },
@@ -168,6 +205,7 @@ export async function PUT(request: Request) {
         hourlyWage: sheet.hourlyWage,
         holidayPayEnabled: sheet.holidayPayEnabled,
         hoursByDate: asHoursMap(sheet.hoursByDate),
+        valueUp: v,
         memo: sheet.memo,
       },
     });

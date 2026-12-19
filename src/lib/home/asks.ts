@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { getPool as sharedPool } from "@/lib/db";
-import { cardsMatch, chooseStandards, classifyQuestion, learnableAnswer, nearbyCard, publicWords, type HomeReply } from "@/lib/home/answer";
+import { cardsMatch, classifyQuestion, learnableAnswer, nearbyCard, publicWords, type HomeReply } from "@/lib/home/answer";
 
 export type HomeAsk = {
   id: string;
@@ -23,7 +23,7 @@ const filePath = path.join(process.cwd(), "data", "home-asks.json");
 
 let ready: Promise<void> | null = null;
 
-function useDatabase() {
+function hasDatabase() {
   return Boolean(process.env.DATABASE_URL);
 }
 
@@ -137,7 +137,7 @@ export async function recordAsk(input: { question: string; answer: string; needs
     createdAt: new Date().toISOString(),
     approvedAt: "",
   };
-  if (useDatabase()) {
+  if (hasDatabase()) {
     const db = getPool();
     if (!db) return null;
     await ensureTable();
@@ -155,7 +155,7 @@ export async function recordAsk(input: { question: string; answer: string; needs
 }
 
 export async function listAsks(limit = 200) {
-  if (useDatabase()) {
+  if (hasDatabase()) {
     const db = getPool();
     if (!db) return [];
     await ensureTable();
@@ -191,38 +191,10 @@ export async function lockedStandards(message: string): Promise<HomeReply[]> {
     .map(remember);
 }
 
-export async function promoteStandards() {
-  const rows = await listAsks(500);
-  const chosen = chooseStandards(rows);
-  const changed = rows.filter((row) => !row.locked && row.standard !== Boolean(chosen[row.id]));
-  if (changed.length === 0) return;
-  for (const row of changed) {
-    row.standard = Boolean(chosen[row.id]);
-    if (row.standard && !row.approved.trim()) row.approved = row.answer;
-    if (!row.standard && !row.locked) row.approved = "";
-  }
-  if (useDatabase()) {
-    const db = getPool();
-    if (!db) return;
-    await ensureTable();
-    for (const row of changed) {
-      await db.query(`UPDATE "HomeAsk" SET "standard" = $2, "approved" = $3 WHERE "id" = $1 AND "locked" = FALSE`, [
-        row.id,
-        row.standard,
-        row.standard ? row.approved : "",
-      ]);
-    }
-    return;
-  }
-  const stored = await readFileRows();
-  const byId = new Map(changed.map((row) => [row.id, row]));
-  await writeFileRows(stored.map((row) => byId.get(row.id) ?? row));
-}
-
 export async function saveApprovedAsk(id: string, approved: string) {
   const text = publicWords(approved).slice(0, 1200);
   const approvedAt = new Date().toISOString();
-  if (useDatabase()) {
+  if (hasDatabase()) {
     const db = getPool();
     if (!db) return null;
     await ensureTable();

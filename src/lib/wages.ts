@@ -42,6 +42,7 @@ export type WorkerRecord = {
 };
 
 export type WageSheet = {
+  valueUp?:import("./wage-entry").ValueUp;
   workerId: string;
   year: number;
   month: number;

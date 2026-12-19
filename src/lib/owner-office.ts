@@ -1,4 +1,5 @@
 import "server-only";
+import { reviewCs, rollback } from "@/lib/home/cs-review";
 import { randomUUID } from "node:crypto";
 import { prisma, getPool } from "@/lib/db";
 import { stepAllows } from "@/lib/approval";
@@ -188,6 +189,11 @@ async function tick() {
     .map((a) => classify(a.question)[0]);
 
   const issue = await research(today).catch(() => null);
+  const quality = await reviewCs(s.recent, today).catch(
+    () => "CS 개선 점검 실패",
+  );
+  if (issue?.review)
+    await record("review:" + today, 0, "선임연구원 → 운영실장", issue.review);
   const clipping =
     issue?.sections
       .map(
@@ -198,9 +204,10 @@ async function tick() {
   await record(
     "brief:" + today,
     0,
-    "아침 업무 보고",
+    "컨설턴트 · 아침 업무 보고",
     [
       s.cs,
+      quality,
       s.voice,
       topics.length ? "CS 상담 유형 · " + [...new Set(topics)].join(", ") : "",
       s.finance,
@@ -280,7 +287,7 @@ export async function healthy() {
   return !!row && Date.parse(row.value) > Date.now() - 90000000;
 }
 export async function overview(id: string) {
-  const [beat, pause, notes, cases, docs] = await Promise.all([
+  const [beat, pause, notes, cases, docs, aliases] = await Promise.all([
     get("heartbeat"),
     get("pause"),
     prisma.osSetting.findMany({
@@ -313,8 +320,10 @@ export async function overview(id: string) {
         },
       },
     }),
+    prisma.osSetting.findUnique({ where: { key: "owner-office:cs:aliases" } }),
   ]);
   return {
+    canUndo: !!aliases && Array.isArray(JSON.parse(aliases.value).prev),
     fresh: !!beat && Date.now() - Date.parse(beat.value) < 90000000,
     at: beat?.value || "",
     paused: pause?.value === "on",
@@ -336,6 +345,18 @@ export async function overview(id: string) {
   };
 }
 export async function command(by: string, b: Record<string, unknown>) {
+  if (b.action === "rollback") {
+    const changed = await rollback();
+    if (changed)
+      await once("note:" + randomUUID(), {
+        title: "컨설턴트 · CS",
+        role: 2,
+        by,
+        at: now(),
+        body: "직전 자동 개선을 되돌렸습니다.",
+      });
+    return changed;
+  }
   if (b.action === "pause" && typeof b.pause === "boolean") {
     await set("pause", b.pause ? "on" : "off");
     await once("note:" + randomUUID(), {
@@ -350,9 +371,20 @@ export async function command(by: string, b: Record<string, unknown>) {
   const text = typeof b.text === "string" ? b.text.trim() : "";
   if (text.length > 4000) return false;
   if (b.action === "ask" && text) {
-    const role = b.role === 1 ? 1 : 0;
+    const role = 2;
     const s = await snapshot();
-    const facts = [s.cs, s.finance, s.sales, s.voice].join("\n");
+    const recent = await prisma.osSetting.findMany({
+      where: { key: { startsWith: key("note:brief:") } },
+      orderBy: { updatedAt: "desc" },
+      take: 1,
+    });
+    const facts = [
+      s.cs,
+      s.finance,
+      s.sales,
+      s.voice,
+      recent[0] ? JSON.parse(recent[0].value).body : "",
+    ].join("\n");
     const rows = await prisma.osSetting.findMany({
       where: { key: { startsWith: key("note:chat:" + by + ":" + role + ":") } },
       orderBy: { updatedAt: "desc" },
@@ -385,8 +417,8 @@ export async function command(by: string, b: Record<string, unknown>) {
                   role: "system",
                   content:
                     "MZ MEDIA " +
-                    (role ? "행정실장" : "운영실장") +
-                    "으로 대표에게 한국어로 답한다. ERP 통계와 대화를 근거로 분석과 초안 작성만 한다. 수행하지 않은 발송, 변경, 배정, 결재, 예약을 주장하지 않는다. 직원은 CS 담당, 제안서 담당, 뉴스 연구원과 사내강사 4명(컨설턴트, 선임마케터, 선임개발자, 선임사무원)이다. 자료에 없는 정보는 모른다고 알린다.",
+                    "컨설턴트" +
+                    "으로 대표에게 한국어로 답한다. ERP 통계와 대화를 근거로 분석과 초안 작성만 한다. 수행하지 않은 발송, 변경, 배정, 결재, 예약을 주장하지 않는다. 대표의 직접 대화 상대는 컨설턴트다. 컨설턴트 직속은 운영실장과 행정실장이다. 운영실장 아래 CS 담당, 제안서 담당, 선임연구원이 있다. 선임연구원은 뉴스 연구원·선임마케터·선임개발자의 자료를 검수한다. 행정실장은 선임사무원을 관리한다. 컨설턴트는 대표 교육도 담당한다. 자료에 없는 정보는 모른다고 알린다.",
                 },
                 {
                   role: "user",
@@ -407,7 +439,7 @@ export async function command(by: string, b: Record<string, unknown>) {
       by,
       role,
       at: now(),
-      title: role ? "행정실장" : "운영실장",
+      title: "컨설턴트",
       question: text,
       body,
     });
