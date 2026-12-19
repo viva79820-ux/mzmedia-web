@@ -10,13 +10,7 @@ export async function GET() {
       latest?.sections.every((x) => x.items.length > 0) &&
       latest.ideas.length === 4;
     return new Response(null, {
-      status: !process.env.CRON_SECRET?.trim()
-        ? 503
-        : ready
-          ? 204
-          : published
-            ? 200
-            : 202,
+      status: ready ? 204 : published ? 200 : 202,
       headers: {
         ...headers,
         "X-Office-Edition": !latest

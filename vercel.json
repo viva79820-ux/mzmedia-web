@@ -1,9 +1,8 @@
 {
-  "regions": ["hnd1"],
+  "regions": [
+    "hnd1"
+  ],
   "crons": [
-    { "path": "/api/cron/research-launch", "schedule": "49 9 19 12 *" },
-    { "path": "/api/cron/owner-office", "schedule": "0 22 * * *" },
-    { "path": "/api/cron/owner-sales", "schedule": "0 0 * * 1-5" },
     {
       "path": "/api/cron/alert-mail",
       "schedule": "*/10 * * * *"

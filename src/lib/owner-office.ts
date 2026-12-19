@@ -236,24 +236,42 @@ async function salesReport() {
       : "오늘까지 후속 연락이 예정된 진행 영업 건이 없습니다.",
   });
 }
-export async function runOffice() {
+export async function runOffice(job: string) {
   if ((await get("pause"))?.value === "on") return "paused";
-  const hour = time().getUTCHours();
-  if (hour !== 7 && hour !== 9) return "outside";
-  const slot = day() + ":" + hour;
-  if (!(await once("slot:" + slot, now()))) return "duplicate";
+  const slot = day() + ":" + job;
+  const stamp = now();
+  const k = "slot:" + slot;
+  if (!(await once(k, stamp))) {
+    const prior = await get(k);
+    if (prior?.value === "done") return "duplicate";
+    if (!prior || prior.updatedAt.getTime() > Date.now() - 120000)
+      return "busy";
+    if (
+      !(
+        await prisma.osSetting.updateMany({
+          where: { key: key(k), value: prior.value },
+          data: { value: JSON.stringify(stamp) },
+        })
+      ).count
+    )
+      return "busy";
+  }
   try {
-    if (hour === 7) await tick();
-    else await salesReport();
+    if (job === "morning") await tick();
+    else if (job === "sales") await salesReport();
+    else await research(day());
+    await set(k, "done");
     await prisma.osSetting.deleteMany({
       where: {
         key: { startsWith: key("slot:") },
-        updatedAt: { lt: new Date(Date.now() - 86400000) },
+        updatedAt: { lt: new Date(Date.now() - 7 * 86400000) },
       },
     });
     return "ok";
   } catch (e) {
-    await prisma.osSetting.deleteMany({ where: { key: key("slot:" + slot) } });
+    await prisma.osSetting.deleteMany({
+      where: { key: key(k), value: JSON.stringify(stamp) },
+    });
     throw e;
   }
 }
@@ -300,7 +318,7 @@ export async function overview(id: string) {
     fresh: !!beat && Date.now() - Date.parse(beat.value) < 90000000,
     at: beat?.value || "",
     paused: pause?.value === "on",
-    scheduler: !!process.env.CRON_SECRET?.trim(),
+    scheduler: process.env.VERCEL_ENV === "production",
     ai: !!process.env.OPENAI_API_KEY?.trim(),
     notes: notes
       .map((x) => JSON.parse(x.value) as Note)
