@@ -1,188 +1,268 @@
-.office {
-  color: #192e49;
-  font-size: 14px;
-  line-height: 1.55;
-  max-width: 1250px;
+.app {
+  width: min(100%, 510px);
   margin: auto;
-  letter-spacing: -0.025em;
+  background: #f4f7fa;
+  color: #153449;
+  min-height: 100dvh;
+  font:
+    16px/1.55 "Malgun Gothic",
+    sans-serif;
+  letter-spacing: -0.4px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
-.top,
-.links {
+.app header,
+.app nav,
+.row,
+.jump,
+.people button,
+.notice {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.top {
+  gap: 8px;
   justify-content: space-between;
 }
-.top strong {
-  color: #177b70;
-  font: bold 13px monospace;
-  letter-spacing: 0.1em;
+.app header {
+  background: #122e40;
+  color: white;
+  padding: 9px 16px;
+  font-size: 14px;
 }
-.office .top h1 {
-  font-size: clamp(23px, 3vw, 30px);
-  margin-top: 5px;
+.app header b {
+  font: bold 19px monospace;
+  color: #94f4cd;
+  margin-right: auto;
 }
-.top span,
-.office small,
-.pad > p,
-.command > p {
-  color: #52667f;
-  font-size: 13px;
+.app header button,
+.app header a {
+  background: none;
+  color: white;
+  padding: 10px 3px;
+  border: 0;
+  font-size: 14px;
 }
-.links {
-  margin: 14px 0 18px;
-  gap: 7px;
+.app section {
+  padding: 15px 15px calc(104px + env(safe-area-inset-bottom));
 }
-.links a,
-.local {
-  padding: 9px 13px;
-  background: white;
-  border: 1px solid #d7e1ed;
+.app h1 {
+  font-size: 22px;
+  font-weight: 750;
+  margin-bottom: 12px;
+}
+.app h2 {
+  font-size: 17px;
+  font-weight: bold;
+}
+.app button,
+.app summary {
+  cursor: pointer;
+  min-height: 44px;
+  font-weight: bold;
+}
+.app a,
+.app summary {
+  color: #155780;
+  font-weight: bold;
+}
+.app summary {
+  padding-top: 11px;
+}
+.app button {
   border-radius: 10px;
-  font-weight: 650;
-}
-.links a:hover,
-.person:hover {
-  border-color: #4267be;
-  background: #f1f6ff;
-}
-.grid {
-  display: grid;
-  grid-template-columns: minmax(0, 2.1fr) minmax(255px, 1fr);
-  align-items: start;
-  gap: 18px;
-}
-.panel {
-  border-radius: 16px;
-  border: 1px solid #dce4ef;
   background: white;
+  border: 1px solid #cadbe7;
+  padding: 7px 10px;
+}
+.app button:disabled {
+  opacity: 0.55;
+}
+.app article {
+  border: 1px solid #d6e2eb;
+  border-radius: 17px;
+  background: white;
+  padding: 15px;
+  margin: 12px 0;
+  box-shadow: 0 4px 10px #102d4206;
+}
+.app small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: #526779;
+}
+.app .jump {
+  background: #153c53;
+  color: white;
+  text-align: left;
+  padding: 14px;
+  border-radius: 15px;
+  width: 100%;
+}
+.jump small {
+  color: #c2dce9;
+}
+.jump strong {
+  background: #95f6ce;
+  color: #153c53;
+  padding: 7px 10px;
+  font-size: 14px;
+  white-space: nowrap;
+  border-radius: 9px;
+}
+.app .room {
+  padding: 0;
   overflow: hidden;
-  box-shadow: 0 4px 10px #22406606;
-}
-.panel + .panel {
-  margin-top: 16px;
-}
-.pad {
-  padding: 18px;
-}
-.pad > p,
-.command > p {
-  margin: 7px 0 14px;
-}
-.command {
-  border-top: 1px solid #e1e8ef;
-  padding-top: 16px;
 }
 .scene {
   position: relative;
 }
 .scene canvas {
-  display: block;
   width: 100%;
+  display: block;
   image-rendering: pixelated;
 }
 .scene button {
+  white-space:nowrap;
   position: absolute;
-  width: 25%;
-  height: 20%;
-  cursor: pointer;
-}
-.scene button span {
-  position: absolute;
-  left: 0;
-  top: 0;
   transform: translate(-50%, -100%);
-  background: #192e49;
   color: white;
-  border: 2px solid #fff9dc;
-  box-shadow: 0 3px 0 #24374e55;
-  padding: 3px 10px;
-  font-weight: 700;
-  border-radius: 9px;
-  font-size: clamp(11px, 1vw, 14px);
+  background: #16344b;
+  border: 1px solid white;
+  font-size: clamp(11px, 3.1vw, 14px);
+  padding: 2px 5px;
+  min-height: 0;
+  box-shadow: 0 3px #1234;
+}
+.scene button:before {
+  content: "";
+  position: absolute;
+  inset: -6px 0 -16px;
+}
+.people {
+  padding: 14px;
+}
+.people button {
+  width: 100%;
+  border: none;
+  border-radius: 0;
+  border-bottom: 1px solid #edf0f4;
+  text-align: left;
+  padding: 10px 0;
+  gap: 11px;
+  font-size: 15px;
+}
+.people i {
+  display: grid;
+  place-items: center;
+  color: #102338;
+  width: 39px;
+  height: 39px;
+  font-style: normal;
+  border: 3px solid #193e54;
+  box-shadow:
+    inset 0 4px #ffffff60,
+    inset 0 -4px #0002;
+  flex: none;
+}
+.people em {
+  font-size: 13px;
+  color: #215e82;
+  font-weight: 400;
+  font-style: normal;
+  margin-left: auto;
   white-space: nowrap;
 }
-.scene button {
-  transform: translateX(-50%);
+.app nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  width: min(100%, 510px);
+  margin: auto;
+  z-index: 4;
+  background: white;
+  padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
+  border-top: 1px solid #dae5ed;
+  box-shadow: 0 -5px 18px #15304308;
 }
-.scene button span {
-  left: 50%;
+.app nav button {
+  flex: 1;
+  border: 0;
+  color: #536879;
+  position: relative;
+  font-size: 14px;
 }
-.scene button[aria-pressed="true"] span {
-  background: #214fb3;
+.app nav svg {
+  width: 23px;
+  height: 23px;
+  margin: 0 auto 2px;
 }
-.scene button span:before {
-  content: "● ";
-  color: #8abaff;
+.app nav button[aria-current] {
+  background: #e3f8f0;
+  color: #08624d;
 }
-.scene button:nth-of-type(2) span:before {
-  color: #81e6d2;
-}
-.scene button:nth-of-type(3) span:before {
-  color: #ffc373;
-}
-.person {
-  cursor: pointer;
-  display: flex;
-  text-align: left;
-  align-items: center;
-  gap: 10px;
-  padding: 13px 10px;
-  margin-top: 9px;
-  width: 100%;
-  border-radius: 11px;
-  background: #f8fafd;
-  border: 1px solid #dce4ef;
-}
-.person[aria-pressed="true"] {
-  background: #edf4ff;
-  border-color: #416ee2;
-  box-shadow: inset 0 0 0 1px #416ee2;
-}
-.person > span {
-  border-radius: 9px;
-  padding: 9px;
-  font: bold 15px monospace;
-  color: #225eb7;
-  background: #dceaff;
-}
-.person:nth-of-type(2) > span {
-  color: #106450;
-  background: #cdf3e6;
-}
-.person:nth-of-type(3) > span {
-  color: #994812;
-  background: #ffecd9;
-}
-.person b {
-  font-size: 16px;
-}
-.office small {
-  display: block;
+.app nav b {
+  position: absolute;
+  top: 2px;
+  left: 60%;
   font-size: 12px;
-}
-.office a.local {
-  display: block;
-  text-align: center;
-  background: #192e49;
+  background: #c33128;
   color: white;
-  margin: 15px 0 9px;
+  padding: 0 6px;
+  border-radius: 20px;
 }
-@media (max-width: 850px) {
-  .grid {
-    grid-template-columns: minmax(0, 1fr);
+.app p,
+.app blockquote {
+  white-space: pre-wrap;
+  margin: 10px 0;
+}
+.app blockquote {
+  background: #edf5fa;
+  padding: 13px;
+  border-radius: 12px;
+}
+.app textarea {
+  width: 100%;
+  border: 1px solid #bdcfdd;
+  border-radius: 10px;
+  padding: 10px;
+  font: inherit;
+  resize: vertical;
+}
+.row button {
+  flex: 1;
+  font-size: 15px;
+  padding-inline: 3px;
+}
+.app .send,
+.row button[aria-pressed="true"],
+.row button:first-child:not([aria-pressed]) {
+  background: #175995;
+  color: white;
+}
+.app .send {
+  width: 100%;
+  margin: 6px 0;
+}
+.notice {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #fff0c9;
+  padding: 9px;
+  border-radius: 9px;
+}
+@media (max-width: 360px) {
+  .app header b {
+    font-size: 16px;
   }
-  .pad {
-    padding: 14px;
+  .app section {
+    padding-inline: 9px;
   }
-  .links a {
-    font-size: 13px;
-    padding: 7px 9px;
+  .people {
+    padding: 10px;
   }
-  .scene button span {
-    padding: 2px 5px;
+  .app header {
+    padding-inline: 10px;
   }
 }

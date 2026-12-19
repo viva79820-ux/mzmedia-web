@@ -102,9 +102,10 @@ function parked(
 export const OWNER_OFFICE = "/erp/agent-office";
 
 const PAGES: PageDef[] = [
-  { key: "erp-agent-office", label: "에이전트 오피스", path: OWNER_OFFICE, api: [], kind: "new", ready: true,
+  { key: "erp-agent-office", label: "에이전트 오피스", path: OWNER_OFFICE, api: ["/api/erp/agent-office"], kind: "new", ready: true,
     menu: "erp", order: 11, roles: [SA], defaults: OWNER_ONLY, lockOwner: true, lockOthersOff: true },
   { key: "erp-calendar", label: "근태 달력", path: "/erp/calendar", api: ["/api/erp/calendar"], kind: "new", ready: true, menu: "erp", order: 10, defaults: ALL },
+  { key:"erp-research",label:"뉴스·사내교육",path:"/erp/research",api:[],kind:"new",ready:true,menu:"erp",order:14,roles:[SA,MG,EM,AC],defaults:ALL },
   { key: "erp-journal", label: "업무일지", path: "/erp/journal", api: ["/api/erp/journal"], kind: "new", ready: true, menu: "erp", order: 15, defaults: ALL },
   { key: "erp-dashboard", label: "대시보드", path: "/erp/dashboard", api: ["/api/erp/dashboard"], kind: "new", ready: true, menu: "erp", order: 20, defaults: ALL },
   { key: "erp-work", label: "업무일정표", path: "/erp/work", api: ["/api/erp/tasks"], kind: "new", ready: true, menu: "erp", order: 30, defaults: ALL },
@@ -152,7 +153,7 @@ const PAGES: PageDef[] = [
   legacy(1220, "os-files", "파일·자료", "/os/files", "관리", { api: ["/api/os/files"] }),
   legacy(1230, "os-catalog", "상품 카탈로그", "/os/catalog", "관리", { roles: [SA] }),
   legacy(1240, "os-legacy-orders", "레거시 오더", "/os/legacy/orders", "관리", { roles: [SA, MG], api: ["/api/os/legacy"] }),
-  legacy(1250, "office-chat", "엠지몬", "/office/chat", "관리", { roles: [SA], api: ["/api/office/chat"] }),
+  legacy(1250, "office-chat", "이전 업무 대화", "/office/chat", "관리", { roles: [SA], api: ["/api/office/chat"] }),
 
   parked(2000, "office-home", "엠지 오피스 홈", "/office", { exact: true, api: ["/api/office/summary", "/api/office/briefs"] }),
   parked(2010, "office-erp", "오피스 대시보드", "/office/erp", { api: ["/api/office/erp", "/api/office/ledger"] }),

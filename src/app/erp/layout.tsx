@@ -16,6 +16,7 @@ export default async function ErpLayout({ children }: { children: React.ReactNod
   const staff = await getErpStaff();
   if (!staff) return children;
   const pathname = (await headers()).get("x-pathname") ?? "";
+  if (pathname === "/erp/agent-office" && staff.role === "SUPER_ADMIN") return children;
   const shell = await shellFor(staff.role, pathname);
 
   return (

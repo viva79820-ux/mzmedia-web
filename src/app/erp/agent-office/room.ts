@@ -1,15 +1,31 @@
 // The local MZ MEDIA office artwork. No local records or desktop credentials.
 export const xy = [
-  [103, 69],
-  [297, 69],
-  [103, 129],
+  [70, 69],
+  [200, 69],
+  [330, 69],
+  [70, 129],
+  [200, 129],
+  [330, 129],
+  [70, 189],
+  [200, 189],
+  [330, 189],
 ] as const;
 export function paint(
   ctx: CanvasRenderingContext2D,
   frame: number,
   selected: number,
 ) {
-  const colors = ["#4896ff", "#20ba92", "#ed853d"],
+  const colors = [
+      "#4896ff",
+      "#20ba92",
+      "#ed853d",
+      "#a778f3",
+      "#fc7298",
+      "#f5c34b",
+      "#e9adbf",
+      "#93cfff",
+      "#85d0b4",
+    ],
     dark = "#20344b",
     white = "#fffbea",
     wood = "#bd7955";
@@ -73,8 +89,8 @@ export function paint(
     rect(x + 6, y + 20, 3, 6, colors[i]);
   }
 
-  rect(0, 0, 400, 177, "#f1c897");
-  for (let y = 48; y < 177; y += 8) {
+  rect(0, 0, 400, 234, "#f1c897");
+  for (let y = 48; y < 234; y += 8) {
     rect(0, y, 400, 1, "#deb081");
     for (let x = y % 16 ? 0 : 20; x < 400; x += 40) {
       rect(x, y, 1, 8, "#dba77b");
@@ -132,32 +148,11 @@ export function paint(
       y + 10,
       102,
       28,
-      y < 120 ? "#9bd4c8" : x === 103 ? "#f3bd76" : "#c2b5e9",
+      y < 120 ? "#9bd4c8" : x === 70 ? "#f3bd76" : "#c2b5e9",
       "#e2f1cf",
     );
     for (let j = 0; j < 10; j++) rect(x - 47 + 10 * j, y + 35, 4, 1, "#60a4a5");
   }
-  for (const x of [178]) {
-    const y = 80;
-    tile(x, y, 44, 19, wood);
-    rect(x + 1, y + 1, 42, 4, "#ffe1a3");
-    for (let j = 0; j < 6; j++)
-      tile(
-        x + 3 + j * 6,
-        y + 6,
-        6,
-        12,
-        ["#f78e61", "#64b1d7", "#ffd367"][j % 3],
-      );
-    plant(x + 7, y, 0);
-    tile(x + 20, y - 6, 19, 6, "#e2f4f5");
-    rect(x + 22, y - 4, 13, 1, "#7f94aa");
-  }
-  ctx.save();
-  ctx.translate(86, 6);
-  for (let i = 0; i < 3; i++)
-    rect(201 + i * 4, 136 - i * 5 - (frame % 4), 2, 2, "#fff2d4");
-  ctx.restore();
   for (let i = 0; i < xy.length; i++) {
     const [x, y] = xy[i],
       active = i === selected;
@@ -196,7 +191,7 @@ export function paint(
     }
   }
   ctx.save();
-  ctx.translate(86, 6);
+  ctx.translate(65, 64);
   rect(184, 152, 32, 3, "#c69068");
   rect(190, 143, 19, 9, "#d58042");
   rect(192, 141, 14, 2, "#eea34d");

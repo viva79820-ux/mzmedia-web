@@ -1,47 +1,37 @@
 "use client";
-
-import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { OperationsAssistant } from "@/components/os/OperationsAssistant";
+import { useState, useEffect, useRef, useCallback } from "react";
+import type { overview, Ticket } from "@/lib/owner-office";
 import { paint, xy } from "./room";
-import styles from "./office.module.css";
+import s from "./office.module.css";
 
-const seats = [
-  {
-    name: "운영실장",
-    job: "업무 총괄 · 배정 및 검토",
-    links: [
-      ["업무일정표", "/erp/work"],
-      ["수신함", "/os/inbox"],
-      ["프로젝트", "/os/projects"],
-    ],
-  },
-  {
-    name: "행정실장",
-    job: "행정 · 매출 및 입금",
-    links: [
-      ["결재 문서", "/erp/approvals/list"],
-      ["매출·입금", "/os/finance/payments"],
-      ["지출·원가", "/os/finance/costs"],
-    ],
-  },
-  {
-    name: "제안서 발송",
-    job: "운영실장 직속 · 제안 준비",
-    links: [
-      ["영업 관리", "/os/leads"],
-      ["견적 수신함", "/erp/estimates"],
-      ["문서 초안", "/os/drafts"],
-    ],
-  },
+const api = "/api/erp/agent-office";
+const names = [
+  "운영실장",
+  "행정실장",
+  "제안서 담당",
+  "CS 담당",
+  "뉴스 연구원",
+  "컨설턴트",
+  "선임마케터",
+  "선임개발자",
+  "선임사무원",
 ];
-const shortcuts = [
-  ["업무일정표", "/erp/work"],
-  ["결재 문서", "/erp/approvals/list"],
-  ["매출·입금", "/os/finance/payments"],
-  ["업무일지", "/erp/journal"],
+const labels = ["오피스", "실장 대화", "결재"];
+const icons = [
+  "M3 21V4h12v17M15 10h6v11H2M7 8h4M7 12h4M8 21v5",
+  "M4 4h16v13H10l-6 4V4zm4 5h8m-8 4h5",
+  "M5 3h14v18H5zM8 12l3 3 5-6",
 ];
-
+type Data = Awaited<ReturnType<typeof overview>>;
+const stamp = (at: string) =>
+  new Date(at).toLocaleString("ko-KR", {
+    timeZone: "Asia/Seoul",
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 export function AgentOffice({
   paths,
   date,
@@ -49,128 +39,446 @@ export function AgentOffice({
   paths: string[];
   date: string;
 }) {
-  const [selected, select] = useState(0);
+  const [data, update] = useState<Data>(),
+    [page, setPage] = useState(0),
+    [person, choose] = useState(0),
+    [msg, say] = useState(""),
+    [busy, lock] = useState(false),
+    [questions, write] = useState(["", ""]),
+    [opinions, comment] = useState<Record<string, string>>({});
   const canvas = useRef<HTMLCanvasElement>(null);
+  const role = person === 1 ? 1 : 0;
+  const refresh = useCallback(async () => {
+    try {
+      const r = await fetch(api, { cache: "no-store" });
+      if (!r.ok) throw Error();
+      update(await r.json());
+      return true;
+    } catch {
+      say("ERP를 불러오지 못했습니다. 로그인과 연결을 확인하세요.");
+      return false;
+    }
+  }, []);
+  useEffect(() => {
+    const first = setTimeout(refresh, 0);
+    const t = setInterval(() => {
+      if (!document.hidden) void refresh();
+    }, 60000);
+    return () => {
+      clearInterval(first);
+      clearInterval(t);
+    };
+  }, [refresh]);
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");
     if (!ctx) return;
     let frame = 0;
-    paint(ctx, frame, selected);
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = window.setInterval(() => {
-      if (!document.hidden) paint(ctx, ++frame, selected);
-    }, 180);
-    return () => window.clearInterval(timer);
-  }, [selected]);
-
-  function links(items: string[][]) {
-    return items
-      .filter(([, href]) => paths.includes(href))
-      .map(([name, href]) => (
-        <Link key={href} prefetch={false} href={href}>
-          {name}
-        </Link>
-      ));
+    paint(ctx, 0, person);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setInterval(() => {
+      if (!document.hidden && !page) paint(ctx, ++frame, person);
+    }, 230);
+    return () => clearInterval(t);
+  }, [person, page]);
+  function show(i: number) {
+    setPage(i);
+    say("");
+    window.scrollTo(0, 0);
   }
-
-  return (
-    <div className={styles.office}>
-      <div className={styles.top}>
-        <div>
-          <strong>MZ MEDIA</strong>
-          <h1>에이전트 오피스</h1>
-        </div>
-        <span>{date}　·　대표 전용</span>
-      </div>
-      <nav className={styles.links} aria-label="업무 바로가기">
-        {links(shortcuts)}
-      </nav>
-      <div className={styles.grid}>
-        <div className={styles.panel}>
-          <div className={styles.scene}>
-            <canvas
-              width={400}
-              height={177}
-              ref={canvas}
-              aria-label="MZ MEDIA 픽셀 사무실"
+  function talk(i: number) {
+    if (i >= 4) {
+      location.assign(
+        i === 4 ? "/erp/research" : "/erp/research?view=ideas&track=" + (i - 5),
+      );
+      return;
+    }
+    choose(i);
+    show(1);
+  }
+  async function post(body: Record<string, unknown>) {
+    if (busy) return false;
+    say("");
+    lock(true);
+    try {
+      const r = await fetch(api, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!r.ok) {
+        say(
+          r.status === 409
+            ? "처리 상태가 바뀌었거나 원본이 종료되었습니다. 기록을 확인하세요."
+            : "처리하지 못했습니다. 로그인 상태를 확인하세요.",
+        );
+        await refresh();
+        return false;
+      }
+      await refresh();
+      return true;
+    } catch {
+      say("연결이 끊겼습니다. 기록을 새로 확인해 주세요.");
+      return false;
+    } finally {
+      lock(false);
+    }
+  }
+  const cases = data?.cases || [],
+    pending = cases.filter(
+      (a) => a.status === "결재 대기" || a.status === "보완 요청",
+    );
+  const count = pending.length + (data?.docs.length || 0);
+  const notes = data?.notes || [];
+  const work = [
+    notes.find((n) => n.role === 0 && !n.question)?.title ||
+      "업무 총괄 · 배정 및 검수",
+    notes.find((n) => n.role === 1 && !n.question)?.body || "매출과 입금 점검",
+    pending.length
+      ? "검토할 문안 " + pending.length + "건"
+      : "신규 회신안 준비",
+    cases.length
+      ? "최근 접수 · " + cases[0].title
+      : "AI 질문 · 1:1 문의 · 견적 분류",
+    "AI · 마케팅 · 개발 뉴스클리핑",
+    "대표 · 경영과 의사결정",
+    "콘텐츠 마케터 · 기획과 분석",
+    "개발자 · 개발과 품질 관리",
+    "사무직 · 문서와 행정 실무",
+  ];
+  const live = data?.fresh;
+  const state =
+    data && !data.scheduler
+      ? "예약 설정 확인 필요"
+      : data?.paused
+        ? "자동 처리 중지"
+        : live
+          ? "아침 보고 완료"
+          : data?.at
+            ? "서버 확인 필요"
+            : "첫 실행 확인 중";
+  async function decide(a: Ticket, result: string) {
+    const text = opinions[a.id]?.trim() || "";
+    if (result !== "승인" && !text) {
+      say("의견 또는 수정 문안을 입력해 주세요.");
+      return;
+    }
+    if (
+      !window.confirm(
+        a.title +
+          " · " +
+          a.version +
+          "판을 " +
+          result +
+          "하시겠습니까? 외부 발송은 없습니다.",
+      )
+    )
+      return;
+    if (
+      await post({
+        action: "decide",
+        id: a.id,
+        result,
+        text,
+        version: a.version,
+      })
+    ) {
+      comment({ ...opinions, [a.id]: "" });
+      say(result + " 처리했습니다. 발송하지 않았습니다.");
+    }
+  }
+  function ticket(a: Ticket) {
+    const revise = a.status === "보완 요청";
+    return (
+      <article key={a.id}>
+        <small>
+          {a.source} · {stamp(a.at)} · {a.version}판
+        </small>
+        <h2>
+          {a.title} · {a.status}
+        </h2>
+        <p>{a.summary}</p>
+        <blockquote>{a.draft}</blockquote>
+        <details>
+          <summary>처리 이력</summary>
+          {a.history.map((x, i) => (
+            <p key={i}>{x}</p>
+          ))}
+        </details>
+        {(revise || a.status === "결재 대기") && (
+          <>
+            <textarea
+              aria-label="결재 의견"
+              placeholder={
+                revise
+                  ? "수정한 문안 전문"
+                  : "결재 의견 · 보완 요청과 반려 시 필수"
+              }
+              value={opinions[a.id] || ""}
+              onChange={(e) => comment({ ...opinions, [a.id]: e.target.value })}
+              maxLength={4000}
             />
-            {xy.map(([x, y], i) => (
-              <button
-                type="button"
-                key={i}
-                aria-label={seats[i].name}
-                aria-pressed={i === selected}
-                onClick={() => select(i)}
-                style={{ left: x / 4 + "%", top: (y - 2) / 1.77 + "%" }}
-              >
-                <span>{seats[i].name}</span>
-              </button>
-            ))}
-          </div>
-          <div className={styles.pad}>
-            <h2>{seats[selected].name} 업무</h2>
-            <nav className={styles.links} aria-label="담당 업무">
-              {links(seats[selected].links)}
-            </nav>
-            {selected === 2 && (
-              <p>
-                제안 준비는 회사 PC 오피스에서 운영실장에게 요청하세요. 외부 발송은 자동으로 진행되지 않습니다.
-              </p>
-            )}
-            {paths.includes("/os") && (
-              <div className={styles.command}>
-                <h2>대표 지시 · ERP</h2>
-                <p>
-                  납기를 조회하거나 프로젝트 담당자에게 할 일을 등록할 수
-                  있습니다.
-                </p>
-                <OperationsAssistant embedded />
-              </div>
-            )}
-          </div>
-        </div>
-        <aside>
-          <div className={styles.panel}>
-            <div className={styles.pad}>
-              <h2>조직도</h2>
-              <p>대표　·　두 실장에게 직접 지시</p>
-              {seats.map((seat, i) => (
+            <div className={s.row}>
+              {(revise
+                ? ["다시 상신", "반려"]
+                : ["승인", "보완 요청", "반려"]
+              ).map((result) => (
                 <button
-                  type="button"
-                  key={seat.name}
-                  className={styles.person}
-                  aria-pressed={selected === i}
-                  onClick={() => select(i)}
+                  key={result}
+                  disabled={busy}
+                  onClick={() => decide(a, result)}
                 >
-                  <span>{i === 0 ? "01" : i === 1 ? "02" : "03"}</span>
-                  <div>
-                    <b>{seat.name}</b>
-                    <small>{seat.job}</small>
-                  </div>
+                  {result}
                 </button>
               ))}
             </div>
+          </>
+        )}
+      </article>
+    );
+  }
+  return (
+    <main className={s.app}>
+      <header>
+        <b>✦ MZ MEDIA</b>
+        <a
+          href={
+            paths.includes("/erp/work") ? "/erp/work" : "/erp/approvals/list"
+          }
+        >
+          ERP 보기
+        </a>
+        <button
+          onClick={async () => {
+            await fetch("/api/os/auth/logout", { method: "POST" });
+            location.replace("/os/login");
+          }}
+        >
+          로그아웃
+        </button>
+      </header>
+      <section>
+        <h1>{page ? labels[page] : "대표 오피스"}</h1>
+        {msg && (
+          <div className={s.notice} role="status">
+            {msg}
+            <button
+              onClick={() => {
+                say("");
+                void refresh();
+              }}
+            >
+              새로고침
+            </button>
           </div>
-          <div className={styles.panel}>
-            <div className={styles.pad}>
-              <h2>회사 PC 오피스</h2>
-              <p>
-                실장에게 AI 업무를 맡기거나 기존 보고서를 확인하려면 오피스가
-                실행 중인 회사 PC에서 열어 주세요.
-              </p>
-              <a
-                className={styles.local}
-                href="http://127.0.0.1:18763/"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                PC 오피스 열기 ↗
-              </a>
-              <small>PC의 업무 기록과 웹 ERP는 별도로 보관됩니다.</small>
+        )}
+        {!data && !msg && <p>ERP 연결 중…</p>}
+        <div hidden={page !== 0}>
+          <button className={s.jump} onClick={() => show(2)}>
+            <span>
+              <small>
+                {date} · {data ? "검토 " + count + "건" : "연결 중"}
+              </small>
+              {pending[0]?.title ||
+                data?.docs[0]?.title ||
+                (data ? "대기 중인 결재가 없습니다" : "결재함")}
+            </span>
+            <strong>{count ? "검토하기" : "기록 보기"}</strong>
+          </button>
+          <article className={s.room}>
+            <div className={s.scene}>
+              <canvas
+                ref={canvas}
+                width={400}
+                height={234}
+                aria-label="MZ MEDIA 픽셀 오피스"
+              />
+              {xy.map(([x, y], i) => (
+                <button
+                  key={i}
+                  onClick={() => talk(i)}
+                  style={{ left: x / 4 + "%", top: y / 2.34 + "%" }}
+                >
+                  {names[i]}
+                </button>
+              ))}
             </div>
-          </div>
-        </aside>
-      </div>
-    </div>
+            <div className={s.people}>
+              <h2>지금 맡은 일</h2>
+              {names.map((name, i) => (
+                <button key={name} onClick={() => talk(i)}>
+                  <i
+                    style={{
+                      backgroundColor: [
+                        "#4896ff",
+                        "#20ba92",
+                        "#ed853d",
+                        "#a778f3",
+                        "#fc7298",
+                        "#f5c34b",
+                        "#e9adbf",
+                        "#93cfff",
+                        "#85d0b4",
+                      ][i],
+                    }}
+                  >
+                    {["운", "행", "제", "CS", "뉴", "컨", "마", "개", "사"][i]}
+                  </i>
+                  <span>
+                    {name}
+                    <small>{work[i]}</small>
+                  </span>
+                  <em>
+                    {i >= 5
+                      ? "수업 보기"
+                      : i === 4
+                        ? "기사 보기"
+                        : i < 2
+                          ? "대화"
+                          : "실장 경유"}
+                  </em>
+                </button>
+              ))}
+            </div>
+          </article>
+          <article>
+            <h2>{state}</h2>
+            <small>
+              {data?.at
+                ? "최근 자동 점검 " + stamp(data.at)
+                : "매일 오전 7시 · 한국 시간"}{" "}
+              · {data?.ai ? "AI 대화 설정됨" : "ERP 집계 모드"}
+            </small>
+            {data && (
+              <details>
+                <summary>자동 업무 설정</summary>
+                <p>
+                  07시 문의 점검·뉴스클리핑·업무 보고 · 평일 09시 영업 점검 ·
+                  표준 회신안 준비
+                </p>
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    if (
+                      confirm(
+                        data.paused
+                          ? "자동 업무를 재개할까요?"
+                          : "다음 점검부터 자동 업무를 중지할까요?",
+                      )
+                    )
+                      void post({ action: "pause", pause: !data.paused });
+                  }}
+                >
+                  {data.paused ? "재개" : "자동 처리 중지"}
+                </button>
+              </details>
+            )}
+          </article>
+        </div>
+        {page === 1 && (
+          <>
+            <div className={s.row}>
+              {names.slice(0, 2).map((n, i) => (
+                <button
+                  key={n}
+                  aria-pressed={role === i}
+                  onClick={() => choose(i)}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+            {person > 1 && (
+              <p>{names[person]} 관련 업무는 운영실장을 통해 소통합니다.</p>
+            )}
+            <article>
+              <textarea
+                maxLength={4000}
+                rows={3}
+                placeholder={names[role] + "에게 질문하거나 초안을 요청하세요"}
+                aria-label="대화 입력"
+                value={questions[role]}
+                disabled={busy}
+                onChange={(e) =>
+                  write(
+                    questions.map((q, i) => (role === i ? e.target.value : q)),
+                  )
+                }
+              />
+              <button
+                className={s.send}
+                disabled={busy || !questions[role].trim()}
+                onClick={async () => {
+                  if (
+                    await post({
+                      action: "ask",
+                      role,
+                      text:
+                        (person > 1 ? "[" + names[person] + "] " : "") +
+                        questions[role],
+                    })
+                  )
+                    write((old) => old.map((q, i) => (role === i ? "" : q)));
+                }}
+              >
+                {busy ? "처리 중…" : "보내기"}
+              </button>
+              <small>
+                대화와 초안은 ERP에 기록됩니다. 외부 발송은 하지 않습니다.
+              </small>
+            </article>
+            {notes
+              .filter((n) => n.role === role)
+              .map((n, i) => (
+                <article key={i}>
+                  {n.question && <blockquote>{n.question}</blockquote>}
+                  <small>{stamp(n.at)}</small>
+                  <h2>{n.title}</h2>
+                  <p>{n.body}</p>
+                </article>
+              ))}
+          </>
+        )}
+        {page === 2 && (
+          <>
+            <article>
+              <Link href="/erp/approvals/list">ERP 결재 문서 전체 보기</Link>
+              {data?.docs.map((d) => (
+                <p key={d.id}>
+                  <a href={"/erp/approvals/list/" + d.id}>{d.title}</a>
+                </p>
+              ))}
+            </article>
+            <small>회신 문안만 승인합니다. 고객 발송은 별도입니다.</small>
+            {pending.map(ticket)}
+            {data && !count && <p>검토할 결재가 없습니다.</p>}
+            <details>
+              <summary>회신 처리 기록</summary>
+              {cases.filter((a) => !pending.includes(a)).map(ticket)}
+            </details>
+          </>
+        )}
+      </section>
+      <nav>
+        {labels.map((label, i) => (
+          <button
+            key={label}
+            onClick={() => show(i)}
+            aria-current={page === i ? "page" : undefined}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.9}
+              strokeLinejoin="round"
+            >
+              <path d={icons[i]} />
+            </svg>
+            {label}
+            {i === 2 && count > 0 && <b>{count}</b>}
+          </button>
+        ))}
+      </nav>
+    </main>
   );
 }

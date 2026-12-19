@@ -52,7 +52,7 @@ const navItems: {
   { group: "관리", href: "/os/files", label: "파일·자료" },
   { group: "관리", href: "/os/catalog", label: "상품 카탈로그", roles: ["SUPER_ADMIN"] },
   { group: "관리", href: "/os/legacy/orders", label: "레거시 오더", roles: ["SUPER_ADMIN", "MANAGER"] },
-  { group: "관리", href: "/office/chat", label: "엠지몬", roles: ["SUPER_ADMIN"] },
+  { group: "관리", href: "/office/chat", label: "이전 업무 대화", roles: ["SUPER_ADMIN"] },
 ];
 
 function linkClass(active: boolean, command: boolean) {
