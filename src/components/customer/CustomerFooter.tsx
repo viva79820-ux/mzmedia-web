@@ -25,6 +25,9 @@ export function CustomerFooter() {
         <span>엠지미디어</span>
       </Link>
       <address>{site.address}</address>
+      <a href="tel:01047882336" className="footer-phone">
+        {site.phone}
+      </a>
       <nav aria-label="하단 메뉴">
         {links.map((link) => (
           <Link key={link.href} href={link.href}>

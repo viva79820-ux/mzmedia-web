@@ -3,8 +3,14 @@ import type { ReactNode } from "react";
 import styles from "./catalog.module.css";
 import type { WorkCase } from "@/lib/work-cases";
 
-export function CatalogShell({ children }: { children: ReactNode }) {
-  return <div className={styles.page}>{children}</div>;
+export function CatalogShell({
+  children,
+  hub = false,
+}: {
+  children: ReactNode;
+  hub?: boolean;
+}) {
+  return <div className={hub ? `${styles.page} ${styles.hub}` : styles.page}>{children}</div>;
 }
 
 export function CatalogHero({

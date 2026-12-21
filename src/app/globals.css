@@ -857,6 +857,237 @@ img {
   .customer .site-footer nav { margin-left: 0; justify-content: flex-start; }
 }
 
+.customer .hero-call-phone,
+.customer .footer-phone {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .customer .site-shell {
+    width: calc(100% - 40px);
+  }
+
+  .customer .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+  }
+
+  .customer .header-inner {
+    grid-template-columns: 1fr auto auto;
+    gap: 8px;
+    min-height: 56px;
+  }
+
+  .customer .header-inner > .button-header {
+    display: inline-flex;
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 13px;
+    font-weight: 640;
+  }
+
+  .customer .header-inner > .button-header span {
+    display: none;
+  }
+
+  .customer .menu-button {
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+
+  .customer .hero-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding-block: 16px 14px;
+    text-align: left;
+  }
+
+  .customer .hero-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .customer .hero h1,
+  .customer .hero-copy p,
+  .customer .hero-image,
+  .customer .hero-actions {
+    order: 0;
+  }
+
+  .customer .hero h1 {
+    margin: 0;
+    font-size: 28px;
+    letter-spacing: -0.04em;
+    text-align: left;
+  }
+
+  .customer .hero-copy p {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.55;
+    text-align: left;
+  }
+
+  .customer .hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+    margin-top: 2px;
+  }
+
+  .customer .hero-actions .button-ask {
+    width: 100%;
+    min-height: 46px;
+    background: #1a4aac;
+    border-color: #1a4aac;
+    color: #fff;
+    font-size: 16px;
+  }
+
+  .customer .hero-actions .button-ask:hover {
+    background: #163c8a;
+    border-color: #163c8a;
+    color: #fff;
+  }
+
+  .customer .hero-call-phone {
+    display: inline;
+  }
+
+  .customer .hero-actions .button-ask span[aria-hidden] {
+    display: none;
+  }
+
+  .customer .hero-actions .text-link {
+    display: inline-flex;
+    flex-basis: auto;
+    justify-content: center;
+    width: 100%;
+    min-height: 46px;
+    border: 1px solid #d4dfe8;
+    border-radius: 7px;
+    background: #fff;
+    color: #163c8a;
+    text-decoration: none;
+  }
+
+  .customer .hero-image {
+    width: 100%;
+  }
+
+  .customer .service-jumps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding-block: 0 16px;
+  }
+
+  .customer .service-jumps a {
+    min-height: 42px;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    font-size: 13px;
+    white-space: normal;
+  }
+
+  .customer .work,
+  .customer .services {
+    padding-block: 28px;
+  }
+
+  .customer .section-heading {
+    margin-bottom: 14px;
+    gap: 6px;
+  }
+
+  .customer .section-heading h2 {
+    margin: 0;
+    font-size: 22px;
+  }
+
+  .customer .work-grid,
+  .customer .service-grid {
+    gap: 10px;
+  }
+
+  .customer .project {
+    display: block;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fff;
+  }
+
+  .customer .project-art {
+    border-radius: 0;
+  }
+
+  .customer .project-info {
+    min-height: 0;
+    padding: 12px;
+    border-bottom: 0;
+  }
+
+  .customer .project-info h3 {
+    font-size: 16px;
+  }
+
+  .customer .service-card {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fff;
+    padding: 14px 36px 14px 16px;
+  }
+
+  .customer .service-arrow {
+    top: 16px;
+    right: 14px;
+  }
+
+  .customer .service-card h3 {
+    font-size: 16px;
+  }
+
+  .customer .site-footer {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding-block: 22px 28px;
+  }
+
+  .customer .site-footer address {
+    display: block;
+    width: 100%;
+    line-height: 1.5;
+  }
+
+  .customer .footer-phone {
+    display: inline-flex;
+    color: #1a4aac;
+    font-size: 22px;
+    font-weight: 720;
+    letter-spacing: -0.03em;
+  }
+
+  .customer .site-footer nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    width: 100%;
+    margin-left: 0;
+    justify-content: stretch;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .customer .project-art img { transition: none; }
 }

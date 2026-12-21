@@ -765,3 +765,73 @@ ol.list {
     grid-column: auto;
   }
 }
+
+@media (max-width: 767px) {
+  .hub .shell {
+    width: calc(100% - 40px);
+  }
+
+  .hub .heroInner {
+    padding-block: 16px 18px;
+  }
+
+  .hub .trail {
+    margin-bottom: 12px;
+    font-size: 13px;
+  }
+
+  .hub .copy h1 {
+    font-size: 28px;
+  }
+
+  .hub .copy p {
+    margin-top: 8px;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+
+  .hub .heading {
+    gap: 12px;
+  }
+
+  .hub .actions,
+  .hub .actions .button {
+    width: 100%;
+  }
+
+  .hub .actions .button {
+    min-height: 46px;
+  }
+
+  .hub .content {
+    padding-block: 20px 28px;
+  }
+
+  .hub .nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .hub .nav a {
+    min-height: 40px;
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+
+  .hub .tiles {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .hub .card {
+    min-height: 0;
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: #fff;
+  }
+
+  .hub .card h3 {
+    font-size: 16px;
+  }
+}

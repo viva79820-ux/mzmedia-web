@@ -22,7 +22,7 @@ export default async function ServicesHubPage() {
   const categories = await loadPublishedRootsForBuild();
 
   return (
-    <CatalogShell>
+    <CatalogShell hub>
       <CatalogHero
         title="서비스"
         description="필요한 분야를 선택해 작업 범위와 세부 서비스를 살펴보세요."

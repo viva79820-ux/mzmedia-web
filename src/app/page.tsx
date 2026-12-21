@@ -94,6 +94,7 @@ export default function HomePage() {
             <div className="hero-actions">
               <a href="tel:01047882336" className="button button-ask">
                 전화 상담
+                <span className="hero-call-phone">010-4788-2336</span>
                 <span aria-hidden="true">↗</span>
               </a>
               <Link href="#work" className="text-link">
