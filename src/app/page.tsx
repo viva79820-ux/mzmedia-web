@@ -92,11 +92,10 @@ export default function HomePage() {
               기획부터 제작과 운영까지 함께합니다.
             </p>
             <div className="hero-actions">
-              <Link href="/ask" className="button button-ask">
-                <span aria-hidden="true">✦</span>
-                AI에게 물어보기
+              <a href="tel:01047882336" className="button button-ask">
+                전화 상담
                 <span aria-hidden="true">↗</span>
-              </Link>
+              </a>
               <Link href="#work" className="text-link">
                 작업 사례 보기 <span aria-hidden="true">↓</span>
               </Link>

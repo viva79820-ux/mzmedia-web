@@ -13,7 +13,7 @@ import {
   styles,
 } from "@/components/catalog/Catalog";
 import { formatPriceLabel } from "@/lib/catalog";
-import { estimateHref, loadPublishedCatalogForBuild, loadPublishedCategory, loadPublishedRoots } from "@/lib/public-catalog";
+import { loadPublishedCatalogForBuild, loadPublishedCategory, loadPublishedRoots } from "@/lib/public-catalog";
 import { featuredWorkCases } from "@/lib/work-cases";
 
 export const revalidate = 300;
@@ -59,7 +59,7 @@ export default async function ServiceCategoryPage({ params }: Props) {
         description={category.description}
         crumbs={crumbs}
         actions={
-          <CatalogButton href={estimateHref(category.slug)}>이 분야 견적 문의</CatalogButton>
+          <CatalogButton href="tel:01047882336">전화 상담</CatalogButton>
         }
       />
       <CatalogContent>
@@ -124,8 +124,8 @@ export default async function ServiceCategoryPage({ params }: Props) {
             <strong>서비스 선택이 어려우신가요?</strong>
             <p>원하는 결과물을 알려주시면 필요한 작업부터 안내합니다.</p>
           </div>
-          <CatalogButton href="/ask" tone="outline">
-            AI에게 물어보기
+          <CatalogButton href="tel:01047882336" tone="outline">
+            전화 상담
           </CatalogButton>
         </div>
       </CatalogContent>

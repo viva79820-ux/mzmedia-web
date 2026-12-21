@@ -1,43 +1,19 @@
 import type { Metadata } from "next";
 import { CustomerFrame } from "@/components/customer/CustomerFrame";
-import { parseEstimateRule, type SaleMode } from "@/lib/catalog";
-import { EstimateQuery } from "@/app/estimate/EstimateQuery";
-import { standaloneEstimateCategories } from "@/lib/estimate-target";
-import { loadPublishedCatalogForBuild } from "@/lib/public-catalog";
+import { PhoneConsultNotice } from "@/components/customer/PhoneConsultNotice";
 
 export const metadata: Metadata = {
-  title: "프로젝트 견적 문의",
-  description: "어떤 작업이 필요한지 알려주시면 상담을 준비하겠습니다.",
+  title: "전화 상담",
+  description: "고객 문의는 전화 상담 010-4788-2336으로 받습니다.",
 };
 
-export const revalidate = 300;
-
-export default async function EstimatePage() {
-  const { products, categories } = await loadPublishedCatalogForBuild();
-  const options = products.map((product) => ({
-    id: product.id,
-    slug: product.slug,
-    name: product.name,
-    categorySlug: product.category.slug,
-    categoryName: product.category.name,
-    saleMode: product.saleMode as SaleMode,
-    rule: parseEstimateRule(product.estimateRule),
-  }));
-  const categoryOptions = categories.map((category) => ({
-    slug: category.slug,
-    name: category.name,
-  }));
-  for (const item of standaloneEstimateCategories) {
-    if (!categoryOptions.some((category) => category.slug === item.slug)) categoryOptions.push(item);
-  }
-
+export default function EstimatePage() {
   return (
     <CustomerFrame
-      title="프로젝트 견적 문의"
-      description="어떤 작업이 필요한지 알려주시면 상담을 준비하겠습니다."
-      action={{ href: "/guide", label: "이용 방법" }}
+      title="전화 상담"
+      description="고객 문의는 전화 상담으로 받습니다."
     >
-      <EstimateQuery products={options} categories={categoryOptions} />
+      <PhoneConsultNotice />
     </CustomerFrame>
   );
 }

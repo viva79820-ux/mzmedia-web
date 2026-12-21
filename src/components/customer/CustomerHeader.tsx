@@ -76,9 +76,9 @@ export function CustomerHeader() {
             </Link>
           ))}
         </nav>
-        <Link href="/estimate" className="button button-header" onClick={closeMenu}>
-          견적 문의 <span aria-hidden="true">↗</span>
-        </Link>
+        <a href="tel:01047882336" className="button button-header" onClick={closeMenu}>
+          전화 상담 <span aria-hidden="true">↗</span>
+        </a>
         <button
           ref={menuButtonRef}
           type="button"
@@ -103,10 +103,9 @@ export function CustomerHeader() {
                 {link.label}
               </Link>
             ))}
-            <Link href="/ask" onClick={closeMenu}>AI에게 물어보기</Link>
-            <Link href="/estimate" className="button button-header" onClick={closeMenu}>
-              견적 문의 <span aria-hidden="true">↗</span>
-            </Link>
+            <a href="tel:01047882336" className="button button-header" onClick={closeMenu}>
+              전화 상담 <span aria-hidden="true">↗</span>
+            </a>
           </nav>
         </div>
       ) : null}

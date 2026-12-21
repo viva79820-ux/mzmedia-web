@@ -66,6 +66,13 @@ export function CatalogButton({
       </a>
     );
   }
+  if (href.startsWith("tel:") || href.startsWith("mailto:")) {
+    return (
+      <a className={className} href={href}>
+        {children} <span aria-hidden="true">↗</span>
+      </a>
+    );
+  }
   return (
     <Link className={className} href={href}>
       {children} <span aria-hidden="true">↗</span>

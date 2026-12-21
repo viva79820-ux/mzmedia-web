@@ -32,9 +32,9 @@ export function CustomerFooter() {
             {link.label}
           </Link>
         ))}
-        <Link href="/estimate" className="footer-inquiry">
-          견적 문의 <span aria-hidden="true">↗</span>
-        </Link>
+        <a href="tel:01047882336" className="footer-inquiry">
+          전화 상담 <span aria-hidden="true">↗</span>
+        </a>
       </nav>
     </footer>
   );

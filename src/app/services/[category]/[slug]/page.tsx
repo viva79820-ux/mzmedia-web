@@ -19,7 +19,6 @@ import {
   type SaleMode,
 } from "@/lib/catalog";
 import {
-  estimateHref,
   loadPublishedCatalogForBuild,
   loadPublishedProduct,
   loadRelatedProducts,
@@ -158,8 +157,8 @@ export default async function ServiceProductPage({ params }: Props) {
             />
             <p className={styles.quiet}>작업 조건에 따른 최종 금액과 일정은 상담에서 안내합니다.</p>
             <div className={styles.actions}>
-              <CatalogButton href={estimateHref(product.slug, product.category.slug)}>
-                이 서비스 견적 문의
+              <CatalogButton href="tel:01047882336">
+                전화 상담
               </CatalogButton>
             </div>
           </aside>

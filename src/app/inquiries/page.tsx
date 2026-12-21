@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CustomerFrame } from "@/components/customer/CustomerFrame";
 import { InquiryComposer } from "@/components/home/InquiryComposer";
@@ -39,11 +38,11 @@ export default async function InquiriesPage({
         <aside className="rounded-[11px] border border-line bg-paper p-6">
           <h2 className="text-[1.35rem] font-semibold tracking-[-0.03em] text-ink">문의 접수 후</h2>
           <p className="mt-3 text-sm leading-6 text-ink-soft">
-            접수한 문의와 답변은 마이페이지에서 볼 수 있습니다. 서비스별 예상 범위를 먼저 보고 싶다면 견적 문의를 이용하세요.
+            접수한 문의와 답변은 마이페이지에서 볼 수 있습니다. 바로 상담이 필요하면 전화 상담을 이용해 주세요.
           </p>
-          <Link href="/estimate" className="mt-4 inline-flex min-h-11 items-center rounded-md border border-[#d4dfe8] px-4 text-sm font-semibold text-accent">
-            견적 문의
-          </Link>
+          <a href="tel:01047882336" className="mt-4 inline-flex min-h-11 items-center rounded-md border border-[#d4dfe8] px-4 text-sm font-semibold text-accent">
+            전화 상담
+          </a>
         </aside>
       </div>
     </CustomerFrame>

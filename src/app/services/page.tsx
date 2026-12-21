@@ -8,7 +8,7 @@ import {
   ServiceCard,
   styles,
 } from "@/components/catalog/Catalog";
-import { estimateHref, loadPublishedRootsForBuild } from "@/lib/public-catalog";
+import { loadPublishedRootsForBuild } from "@/lib/public-catalog";
 
 export const metadata: Metadata = {
   title: "서비스",
@@ -26,7 +26,7 @@ export default async function ServicesHubPage() {
       <CatalogHero
         title="서비스"
         description="필요한 분야를 선택해 작업 범위와 세부 서비스를 살펴보세요."
-        actions={<CatalogButton href={estimateHref()}>견적 문의</CatalogButton>}
+        actions={<CatalogButton href="tel:01047882336">전화 상담</CatalogButton>}
       />
       <CatalogContent>
         <div>

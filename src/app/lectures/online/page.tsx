@@ -6,8 +6,6 @@ import {
   CatalogShell,
   styles,
 } from "@/components/catalog/Catalog";
-import { estimateHref } from "@/lib/public-catalog";
-
 export const metadata: Metadata = {
   title: "온라인 강의",
   description: "블로그·SNS·유튜브 실무를 온라인으로 배우는 엠지미디어 강의.",
@@ -28,7 +26,7 @@ export default function OnlineLecturePage() {
         title="온라인 강의"
         description="블로그·SNS·유튜브 실무를 온라인으로 학습합니다."
         crumbs={[{ href: "/lectures", label: "강의" }]}
-        actions={<CatalogButton href={estimateHref("lectures")}>커리큘럼 문의</CatalogButton>}
+        actions={<CatalogButton href="tel:01047882336">전화 상담</CatalogButton>}
       />
       <CatalogContent>
         <div className={styles.split}>

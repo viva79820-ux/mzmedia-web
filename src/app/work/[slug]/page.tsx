@@ -11,7 +11,6 @@ import {
   WorkGrid,
   styles,
 } from "@/components/catalog/Catalog";
-import { estimateHref } from "@/lib/public-catalog";
 import { workCaseBySlug, workCases } from "@/lib/work-cases";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -61,7 +60,7 @@ export default async function WorkDetailPage({ params }: Props) {
               <CatalogButton href={project.href} tone="outline" external>
                 사이트 열기
               </CatalogButton>
-              <CatalogButton href={estimateHref("web-it")}>비슷한 작업 문의</CatalogButton>
+              <CatalogButton href="tel:01047882336">전화 상담</CatalogButton>
             </div>
           </aside>
         </div>

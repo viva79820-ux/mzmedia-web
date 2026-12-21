@@ -8,7 +8,7 @@ import {
   SectionTop,
   styles,
 } from "@/components/catalog/Catalog";
-import { estimateHref, loadPublishedRootsForBuild } from "@/lib/public-catalog";
+import { loadPublishedRootsForBuild } from "@/lib/public-catalog";
 import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -40,7 +40,7 @@ export default async function RentalPage() {
         title="장비 렌탈"
         description="노트북·모니터와 행사·방송 장비를 필요한 기간에 맞춰 대여합니다."
         crumbs={[{ href: "/services", label: "서비스" }]}
-        actions={<CatalogButton href={estimateHref("rental")}>대여 문의</CatalogButton>}
+        actions={<CatalogButton href="tel:01047882336">전화 상담</CatalogButton>}
       />
       <CatalogContent>
         <div>
