@@ -1,0 +1,105 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgb(15 23 36 / 0.4);
+}
+
+.card {
+  width: min(400px, 100%);
+  background: #fff;
+  border: 1px solid #e0e6ed;
+  border-radius: 11px;
+  padding: 22px 22px 20px;
+  color: #202d3a;
+  font-family: var(--font-pretendard), "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #e0e6ed;
+}
+
+.title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 660;
+  letter-spacing: -0.04em;
+}
+
+.iconClose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #465464;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.number {
+  margin: 18px 0 0;
+  color: #1a4aac;
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  user-select: all;
+}
+
+.hint {
+  margin: 8px 0 0;
+  color: #465464;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.copy,
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 45px;
+  padding: 0 15px;
+  border-radius: 7px;
+  font-size: 15px;
+  font-weight: 640;
+  cursor: pointer;
+}
+
+.copy {
+  border: 1px solid #1a4aac;
+  background: #1a4aac;
+  color: #fff;
+}
+
+.close {
+  border: 1px solid #d4dfe8;
+  background: #fff;
+  color: #163c8a;
+}
+
+.card :focus-visible {
+  outline: 3px solid #315eef;
+  outline-offset: 3px;
+}

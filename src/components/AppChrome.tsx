@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { CustomerFooter } from "@/components/customer/CustomerFooter";
 import { CustomerHeader } from "@/components/customer/CustomerHeader";
+import { PhoneConsultModal } from "@/components/customer/PhoneConsultModal";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 
@@ -41,6 +42,7 @@ export function AppChrome({
         {children}
       </main>
       <CustomerFooter />
+      <PhoneConsultModal />
     </div>
   );
 }
