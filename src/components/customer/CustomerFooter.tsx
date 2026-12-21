@@ -24,10 +24,16 @@ export function CustomerFooter() {
         />
         <span>엠지미디어</span>
       </Link>
-      <address>{site.address}</address>
-      <a href="tel:01047882336" className="footer-phone">
-        {site.phone}
-      </a>
+      <div className="footer-company">
+        <p>상호 {site.nameKo}</p>
+        <p>사업자등록번호 587-09-02186</p>
+        <address>{site.address}</address>
+        <a href="tel:01047882336" className="footer-phone">
+          {site.phone}
+        </a>
+        <a href={`mailto:${site.email}`}>{site.email}</a>
+        <p>팩스 053-657-2337</p>
+      </div>
       <nav aria-label="하단 메뉴">
         {links.map((link) => (
           <Link key={link.href} href={link.href}>
