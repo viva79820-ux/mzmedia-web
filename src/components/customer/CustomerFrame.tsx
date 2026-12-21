@@ -22,12 +22,21 @@ export function CustomerFrame({
             <p className="mt-3 text-base leading-relaxed text-ink-soft md:text-lg">{description}</p>
           </div>
           {action ? (
-            <Link
-              href={action.href}
-              className="inline-flex min-h-11 items-center rounded-md border border-[#d4dfe8] px-4 text-[15px] font-semibold text-accent hover:border-accent"
-            >
-              {action.label}
-            </Link>
+            action.href.startsWith("tel:") ? (
+              <a
+                href={action.href}
+                className="inline-flex min-h-11 items-center rounded-md border border-[#d4dfe8] px-4 text-[15px] font-semibold text-accent hover:border-accent"
+              >
+                {action.label}
+              </a>
+            ) : (
+              <Link
+                href={action.href}
+                className="inline-flex min-h-11 items-center rounded-md border border-[#d4dfe8] px-4 text-[15px] font-semibold text-accent hover:border-accent"
+              >
+                {action.label}
+              </Link>
+            )
           ) : null}
         </div>
       </div>

@@ -52,7 +52,7 @@ export function LoginForm({ staff = false }: { staff?: boolean }) {
     >
       {forInquiry ? (
         <p className="mb-5 rounded-2xl bg-paper px-4 py-3 text-sm leading-6 text-ink-soft">
-          아이디가 있으면 로그인합니다. 없으면 아래 회원가입으로 만든 뒤 1:1 문의를 남깁니다.
+          아이디가 있으면 로그인합니다. 고객 문의는 전화 상담으로 받습니다.
         </p>
       ) : forJobs ? (
         <p className="mb-5 rounded-2xl bg-paper px-4 py-3 text-sm leading-6 text-ink-soft">

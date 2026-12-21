@@ -5,7 +5,6 @@ import { site } from "@/lib/site";
 const links = [
   { href: "/guide", label: "이용 방법" },
   { href: "/lectures", label: "강의" },
-  { href: "/inquiries", label: "1:1 문의" },
   { href: "/mypage", label: "마이페이지" },
   { href: "/privacy", label: "개인정보 처리방침" },
   { href: "/terms", label: "이용약관" },

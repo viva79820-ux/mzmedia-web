@@ -12,8 +12,6 @@ const menus = [
   ["/work", "작업 사례", "공개 프로젝트의 결과물"],
   ["/about", "회사 소개", "엠지미디어가 하는 일과 연락처"],
   ["/guide", "이용 방법", "서비스 선택부터 상담까지"],
-  ["/estimate", "전화 상담", "010-4788-2336으로 문의"],
-  ["/inquiries", "1:1 문의", "로그인하고 진행 중인 문의 확인"],
 ] as const;
 
 const lectures = [
@@ -41,6 +39,13 @@ export default function ExplorePage() {
                 <p>{text}</p>
               </Link>
             ))}
+            <a href="tel:01047882336" className="card">
+              <span className="service-arrow" aria-hidden="true">
+                ↗
+              </span>
+              <h3>전화 상담</h3>
+              <p>010-4788-2336으로 문의</p>
+            </a>
           </div>
         </section>
         <section className="section-block">

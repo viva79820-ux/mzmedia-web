@@ -1,50 +1,19 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { CustomerFrame } from "@/components/customer/CustomerFrame";
-import { InquiryComposer } from "@/components/home/InquiryComposer";
-import { getSessionUser } from "@/lib/auth";
-
-export const dynamic = "force-dynamic";
+import { PhoneConsultNotice } from "@/components/customer/PhoneConsultNotice";
 
 export const metadata: Metadata = {
-  title: "1:1 문의",
-  description: "작업에 대해 궁금한 점을 남기면 마이페이지에서 답변을 확인할 수 있습니다.",
+  title: "전화 상담",
+  description: "고객 문의는 전화 상담 010-4788-2336으로 받습니다.",
 };
 
-export default async function InquiriesPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ question?: string }>;
-}) {
-  const query = await searchParams;
-  const question = Array.isArray(query.question) ? query.question[0] ?? "" : query.question ?? "";
-  const trimmed = question.trim().slice(0, 1200);
-  const next = `/inquiries${trimmed ? `?question=${encodeURIComponent(trimmed)}` : ""}`;
-  const user = await getSessionUser();
-  if (!user) redirect(`/auth/login?next=${encodeURIComponent(next)}`);
-
+export default function InquiriesPage() {
   return (
     <CustomerFrame
-      title="1:1 문의"
-      description="작업에 대해 궁금한 점을 남기면 마이페이지에서 답변을 확인할 수 있습니다."
-      action={{ href: "/mypage", label: "마이페이지" }}
+      title="전화 상담"
+      description="고객 문의는 전화 상담으로 받습니다."
     >
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(260px,0.85fr)]">
-        <section className="rounded-[11px] border border-line bg-white p-6">
-          <h2 className="text-[1.35rem] font-semibold tracking-[-0.03em] text-ink md:text-[1.7rem]">문의 작성</h2>
-          <p className="mt-2 text-sm leading-6 text-muted">{user.name}님, 접수한 문의는 마이페이지에서 확인할 수 있습니다.</p>
-          <InquiryComposer question={trimmed} />
-        </section>
-        <aside className="rounded-[11px] border border-line bg-paper p-6">
-          <h2 className="text-[1.35rem] font-semibold tracking-[-0.03em] text-ink">문의 접수 후</h2>
-          <p className="mt-3 text-sm leading-6 text-ink-soft">
-            접수한 문의와 답변은 마이페이지에서 볼 수 있습니다. 바로 상담이 필요하면 전화 상담을 이용해 주세요.
-          </p>
-          <a href="tel:01047882336" className="mt-4 inline-flex min-h-11 items-center rounded-md border border-[#d4dfe8] px-4 text-sm font-semibold text-accent">
-            전화 상담
-          </a>
-        </aside>
-      </div>
+      <PhoneConsultNotice />
     </CustomerFrame>
   );
 }

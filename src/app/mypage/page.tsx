@@ -19,7 +19,7 @@ export default async function MyPage() {
     <CustomerFrame
       title="마이페이지"
       description="내가 남긴 1:1 문의와 답변을 확인합니다."
-      action={{ href: "/inquiries", label: "새 문의 남기기" }}
+      action={{ href: "tel:01047882336", label: "전화 상담" }}
     >
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(260px,0.85fr)]">
         <section className="rounded-[11px] border border-line bg-white p-6">

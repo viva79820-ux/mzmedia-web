@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 
 type Row = {
@@ -50,9 +49,9 @@ export function MyInquiries() {
     return (
       <div className="mt-4">
         <p className="text-sm leading-6 text-ink-soft">아직 접수한 문의가 없습니다.</p>
-        <Link href="/inquiries" className="mt-4 inline-flex min-h-11 items-center rounded-md border border-[#d4dfe8] px-4 text-sm font-semibold text-accent">
-          1:1 문의 남기기
-        </Link>
+        <a href="tel:01047882336" className="mt-4 inline-flex min-h-11 items-center rounded-md border border-[#d4dfe8] px-4 text-sm font-semibold text-accent">
+          전화 상담
+        </a>
       </div>
     );
   }

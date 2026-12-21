@@ -55,7 +55,7 @@ export function SignupForm() {
     >
       {forInquiry ? (
         <p className="mb-5 rounded-2xl bg-paper px-4 py-3 text-sm leading-6 text-ink-soft">
-          1:1 문의는 회원가입 후 이용합니다. 접수한 내용과 대표 답변은 마이페이지에서 확인합니다.
+          회원가입 후 마이페이지에서 기존 문의와 대표 답변을 확인할 수 있습니다. 새 문의는 전화 상담으로 받습니다.
         </p>
       ) : forJobs ? (
         <p className="mb-5 rounded-2xl bg-paper px-4 py-3 text-sm leading-6 text-ink-soft">

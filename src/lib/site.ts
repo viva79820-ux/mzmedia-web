@@ -39,10 +39,8 @@ export const exploreLinks: readonly NavChild[] = [
   { href: "/about", label: "회사소개" },
   { href: "/guide", label: "이용방법" },
   { href: "/estimate", label: "빠른 견적" },
-  { href: "/inquiries", label: "1:1 문의" },
 ];
 
 export const nav: readonly NavItem[] = [
-  { href: "/", label: "AI에게 물어보기" },
   { href: "/explore", label: "자세히 알아보기" },
 ] as const;
