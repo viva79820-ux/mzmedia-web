@@ -1108,7 +1108,7 @@ img {
     white-space: normal;
   }
 
-  .customer .footer-phone {
+  .customer .footer-company .footer-phone {
     display: inline-flex;
     color: #1a4aac;
     font-size: 22px;
