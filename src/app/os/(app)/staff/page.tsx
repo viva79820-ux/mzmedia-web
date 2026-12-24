@@ -12,5 +12,5 @@ export default async function OsStaffPage() {
   const staff = await getSessionStaff();
   if (!staff) redirect("/os/login?next=%2Fos%2Fstaff");
   if (staff.role !== "SUPER_ADMIN") redirect("/os");
-  return <StaffBoard canEdit />;
+  return <StaffBoard canEdit currentStaffId={staff.id} />;
 }

@@ -25,10 +25,11 @@ function mailLocal(value: string) {
   return (at === -1 ? value : value.slice(0, at)).trim();
 }
 
-export function StaffBoard({ canEdit }: { canEdit: boolean }) {
+export function StaffBoard({ canEdit, currentStaffId }: { canEdit: boolean; currentStaffId?: string }) {
   const [staff, setStaff] = useState<StaffRow[]>([]);
   const [locals, setLocals] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
+  const [savingPassword, setSavingPassword] = useState(false);
   const [form, setForm] = useState({
     companyLocal: "",
     name: "",
@@ -88,6 +89,31 @@ export function StaffBoard({ canEdit }: { canEdit: boolean }) {
     }
     setMessage("회사 메일이 로그인 아이디로 저장되었습니다. 메일함은 워크스페이스에 그대로 둡니다.");
     await load();
+  }
+
+  async function changePassword(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!currentStaffId || savingPassword) return;
+    const formElement = event.currentTarget;
+    const password = new FormData(formElement).get("newPassword");
+    if (typeof password !== "string" || password.length < 10) return;
+
+    setSavingPassword(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/os/staff", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: currentStaffId, password }),
+      });
+      if (!response.ok) throw new Error("Password change failed");
+      formElement.reset();
+      setMessage("현재 ERP 계정의 비밀번호를 변경했습니다.");
+    } catch {
+      setMessage("비밀번호를 변경하지 못했습니다.");
+    } finally {
+      setSavingPassword(false);
+    }
   }
 
   async function toggleActive(row: StaffRow) {
@@ -168,6 +194,15 @@ export function StaffBoard({ canEdit }: { canEdit: boolean }) {
           className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white md:col-span-3 md:w-fit"
         >
           직원 등록
+        </button>
+      </form>}
+      {canEdit && currentStaffId && <form onSubmit={changePassword} className="flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-white p-4">
+        <label className="grid gap-1 text-sm">
+          내 ERP 계정 새 비밀번호
+          <input required minLength={10} maxLength={64} type="password" name="newPassword" autoComplete="new-password" className="rounded-xl border border-line bg-paper px-3 py-2" />
+        </label>
+        <button type="submit" disabled={savingPassword} className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white">
+          비밀번호 변경
         </button>
       </form>}
       {message && <p role="status" className="text-sm text-muted">{message}</p>}
