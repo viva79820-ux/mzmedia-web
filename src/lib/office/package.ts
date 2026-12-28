@@ -8,8 +8,6 @@ import {
   updateStep,
 } from "@/lib/office/db";
 import { detail } from "@/lib/office/engine";
-import { completeJson } from "@/lib/office/llm";
-import { limits } from "@/lib/office/policy";
 
 export type PackageInput = {
   request: string;
@@ -120,21 +118,7 @@ export async function openDeliveryPackage(input: PackageInput) {
   const id = await createJob(goal);
   const policies = await listPolicies();
   const rules = policies.map((policy) => policy.content);
-  let markdown = renderDeliveryPackage(input, rules);
-
-  const cap = limits();
-  const result = await completeJson({
-    jobId: id,
-    remainingUsd: cap.maxCostUsd,
-    system:
-      "당신은 엠지미디어 PM이다. JSON {\"markdown\":\"...\"} 만 반환한다. 내용 분석, 견적서 초안, 제안서 초안, 대표가 고객에게 붙여 넣을 짧은 문장을 한 문서에 넣는다. 이메일 발송, 결제, 계약 체결을 했다고 쓰지 않는다. 금액은 예상 범위이며 상담 후 확정이라고 적는다.",
-    user: `고객 요청:\n${request}\n\n회사: ${input.companyName || "미입력"}\n담당: ${input.contactName || "미입력"}\n\n규칙:\n${rules.join("\n") || "없음"}\n\n뼈대:\n${markdown}`,
-  }).catch(() => null);
-
-  if (result && !result.skipped) {
-    const next = (result.json as { markdown?: unknown }).markdown;
-    if (typeof next === "string" && next.trim().length > 40) markdown = next.trim();
-  }
+  const markdown = renderDeliveryPackage(input, rules);
 
   const summary = "분석, 견적서, 제안서를 전달용으로 정리했습니다. 고객에게 보내지 않았습니다.";
   await updateJob(id, {
