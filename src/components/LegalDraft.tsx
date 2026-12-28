@@ -1,5 +1,7 @@
 import { site } from "@/lib/site";
 
+export const LEGAL_EFFECTIVE_DATE = "2026년 12월 24일";
+
 export function LegalDraft({
   title,
   children,
@@ -14,10 +16,7 @@ export function LegalDraft({
           <div className="page-heading">
             <div className="page-heading-copy">
               <h1>{title}</h1>
-              <p>
-                {site.nameKo} 회원가입에 넣기 위한 초안입니다. 대표가 확인하고 고치기 전에는 시행
-                문서가 아닙니다. 사업자등록번호와 정확한 시행일은 비워 두었습니다.
-              </p>
+              <p>시행일 {LEGAL_EFFECTIVE_DATE}</p>
             </div>
           </div>
         </div>

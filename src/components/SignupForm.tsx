@@ -55,7 +55,7 @@ export function SignupForm() {
     >
       {forInquiry ? (
         <p className="mb-5 rounded-2xl bg-paper px-4 py-3 text-sm leading-6 text-ink-soft">
-          회원가입 후 마이페이지에서 기존 문의와 대표 답변을 확인할 수 있습니다. 새 문의는 전화 상담으로 받습니다.
+          회원가입 후 마이페이지에서 기존 문의와 대표 답변을 확인할 수 있습니다. 새 문의도 마이페이지에서 남길 수 있습니다.
         </p>
       ) : forJobs ? (
         <p className="mb-5 rounded-2xl bg-paper px-4 py-3 text-sm leading-6 text-ink-soft">
@@ -126,7 +126,7 @@ export function SignupForm() {
             <Link href="/terms" className="font-semibold text-accent underline" target="_blank">
               이용약관
             </Link>
-            에 동의합니다. 현재 문서는 시행 전 초안입니다.
+            에 동의합니다.
           </span>
         </label>
         <label className="flex items-start gap-3 text-sm text-ink-soft">

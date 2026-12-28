@@ -26,6 +26,11 @@ const nextConfig: NextConfig = {
         destination: "https://www.mzmedia.co.kr/:path*",
         permanent: true,
       },
+      {
+        source: "/shop",
+        destination: "/services",
+        permanent: true,
+      },
     ];
   },
 };
