@@ -1,6 +1,6 @@
 import { site } from "@/lib/site";
 
-export const LEGAL_EFFECTIVE_DATE = "2026년 12월 24일";
+export const LEGAL_EFFECTIVE_DATE = "2026년 12월 28일";
 
 export function LegalDraft({
   title,
