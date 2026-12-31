@@ -1,4 +1,6 @@
 export type ValueUp = {
+  leave?: Record<string, "paid" | "unpaid">;
+  agreedExit?: string;
   full: boolean;
   clockDot: boolean;
   entries: Record<
@@ -50,9 +52,12 @@ export function paid(entry: ValueUp["entries"][string], full: boolean) {
 export function applyEntries(old: Record<string, number>, v: ValueUp) {
   const next = { ...old };
   for (const [k, row] of Object.entries(v.entries)) {
-    const h = paid(row, v.full).hours;
+    const h = paid(row, v.full && !v.leave?.[k]).hours;
     if (h > 0) next[k] = h;
     else delete next[k];
+  }
+  for (const [date, kind] of Object.entries(v.leave ?? {})) {
+    if (kind === "unpaid") delete next[date];
   }
   return next;
 }
@@ -68,6 +73,18 @@ export function readEntry(x: unknown, y: number, m: number): ValueUp | null {
   )
     return null;
   const prefix = y + "-" + String(m).padStart(2, "0") + "-";
+  const validDate = (date: string) =>
+    typeof date === "string" && date.startsWith(prefix) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(date) && Number(date.slice(-2)) >= 1 &&
+    Number(date.slice(-2)) <= new Date(Date.UTC(y, m, 0)).getUTCDate();
+  if (v.agreedExit !== undefined && !validDate(v.agreedExit)) return null;
+  if (v.leave !== undefined) {
+    if (!v.leave || typeof v.leave !== "object" || Array.isArray(v.leave)) return null;
+    for (const [date, kind] of Object.entries(v.leave)) {
+      if (!validDate(date) || (kind !== "paid" && kind !== "unpaid")) return null;
+      if (kind === "unpaid" && v.entries[date]) return null;
+    }
+  }
   for (const [date, r] of Object.entries(v.entries)) {
     if (
       !date.startsWith(prefix) ||

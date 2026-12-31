@@ -49,8 +49,8 @@ export function WageBoard({
     () => applyEntries(legacy, valueUp),
     [legacy, valueUp],
   );
-  const losses = Object.values(valueUp.entries).reduce(
-    (n, r) => n + paid(r, valueUp.full).loss,
+  const losses = Object.entries(valueUp.entries).reduce(
+    (n, [date, r]) => n + paid(r, valueUp.full && !valueUp.leave?.[date]).loss,
     0,
   );
   const serial = useRef(Promise.resolve());
@@ -306,6 +306,24 @@ export function WageBoard({
     });
   }
 
+  const leave = valueUp.leave ?? {};
+  const paidDates = Object.keys(leave).filter(d => leave[d] === "paid").sort();
+  const unpaidDates = Object.keys(leave).filter(d => leave[d] === "unpaid").sort();
+  const paidHours = paidDates.reduce((a,d) => a + (hoursByDate[d] || 0), 0);
+  const dateList = (dates: string[]) => dates.map(d => Number(d.slice(-2)) + "일").join(", ") || "없음";
+  function toggleLeave(date: string, kind: "paid" | "unpaid") {
+    if (kind === "unpaid" && (valueUp.entries[date] || hoursByDate[date])) {
+      showToast("무급휴가로 바꾸려면 먼저 입력 시간을 확인하고 지워 주세요.");
+      return;
+    }
+    setValueUp(prev => {
+      const next = { ...prev.leave };
+      if (next[date] === kind) delete next[date];
+      else next[date] = kind;
+      return { ...prev, leave: next };
+    });
+  }
+
   const selected = workers.find((w) => w.id === workerId);
 
   return (
@@ -445,7 +463,7 @@ export function WageBoard({
                   주휴수당 지급
                 </label>
                 <p className="text-xs text-muted">
-                  주 15시간 이상이면 주휴시간 = 주근무시간 ÷ 40 × 8
+                  주 15시간 이상이면 주휴시간 = 주 인정시간 ÷ 40 × 8
                 </p>
                 <button
                   type="button"
@@ -509,6 +527,26 @@ export function WageBoard({
                   </p>
                 )}
               </fieldset>
+              <section aria-label="휴가 및 퇴사 내역" className="rounded-2xl border border-line bg-white p-4 text-sm">
+                <h2 className="font-bold">휴가 및 퇴사 내역</h2>
+                <div className="my-3 grid gap-2 md:grid-cols-3">
+                  <div className="rounded-xl bg-teal-50 p-3 text-teal-900">
+                    <strong>유급휴가 {paidDates.length}일 · {formatHours(paidHours) || "0"}시간</strong>
+                    <p>{dateList(paidDates)} · 기본급 중 {money(paidHours * hourlyWage)}원</p>
+                  </div>
+                  <div className="rounded-xl bg-amber-50 p-3 text-amber-900">
+                    <strong>무급휴가 {unpaidDates.length}일</strong>
+                    <p>{dateList(unpaidDates)}</p>
+                  </div>
+                  <div className="rounded-xl bg-slate-100 p-3 text-slate-800">
+                    <strong>합의퇴사</strong>
+                    <p>{valueUp.agreedExit || "해당 없음"}</p>
+                  </div>
+                </div>
+                <p>유급휴가는 날짜별로 지급할 시간을 입력하세요. 휴게시간 차감 없이 기본급과 주휴 계산에 한 번만 포함됩니다.</p>
+                <p>무급휴가는 0시간으로 기록됩니다. 합의퇴사는 날짜만 표시하며 급여에 영향을 주지 않습니다.</p>
+                {paidDates.some(d => !hoursByDate[d]) && <p role="alert" className="mt-2 font-semibold text-red-700">유급휴가 시간 미입력 · {dateList(paidDates.filter(d => !hoursByDate[d]))}</p>}
+              </section>
               <div className="overflow-auto rounded-3xl border border-line bg-white shadow-[0_16px_40px_rgba(16,20,26,0.05)]">
                 <table className="min-w-[920px] w-full border-collapse text-center text-sm">
                   <thead>
@@ -554,8 +592,9 @@ export function WageBoard({
                                   <input
                                     type="text"
                                     inputMode="text"
-                                    disabled={loading}
-                                    aria-label={`${month}월 ${day.day}일 근로시간`}
+                                    disabled={loading || leave[day.ymd] === "unpaid"}
+                                    placeholder={leave[day.ymd] === "paid" ? "시간 입력" : ""}
+                                    aria-label={month + "월 " + day.day + "일 " + (leave[day.ymd] === "paid" ? "유급휴가 시간" : "근로시간")}
                                     value={
                                       drafts[day.ymd] ??
                                       (valueUp.entries[day.ymd]
@@ -587,7 +626,31 @@ export function WageBoard({
                                     }}
                                     className="h-9 w-full rounded-lg bg-transparent text-center tabular-nums outline-none focus:bg-[#fff59d]"
                                   />
-                                  {valueUp.entries[day.ymd] ? (
+                                  <fieldset disabled={loading} className="mx-auto min-w-[84px] space-y-1 pb-1 text-[11px]">
+                                    <div className="flex justify-center gap-1">
+                                      {(["paid", "unpaid"] as const).map(kind => {
+                                        const label = kind === "paid" ? "유급" : "무급";
+                                        const active = leave[day.ymd] === kind;
+                                        return <button key={kind} type="button"
+                                          aria-label={month + "월 " + day.day + "일 " + label + "휴가"}
+                                          aria-pressed={active}
+                                          className={"rounded-md border px-1.5 py-1 font-bold " + (active ? (kind === "paid" ? "bg-teal-700 text-white" : "bg-amber-700 text-white") : "border-slate-200 text-slate-600")}
+                                          onClick={() => toggleLeave(day.ymd, kind)}>{active ? "✓ " : ""}{label}</button>;
+                                      })}
+                                    </div>
+                                    <label className="flex items-center justify-center gap-1 text-slate-600">
+                                      <input type="checkbox" aria-label={month + "월 " + day.day + "일 합의퇴사"}
+                                        checked={valueUp.agreedExit === day.ymd}
+                                        disabled={!!valueUp.agreedExit && valueUp.agreedExit !== day.ymd}
+                                        onChange={e => {
+                                          const agreedExit = e.target.checked ? day.ymd : undefined;
+                                          setValueUp(prev => ({ ...prev, agreedExit }));
+                                        }} />합의퇴사
+                                    </label>
+                                  </fieldset>
+                                  {leave[day.ymd] ? (
+                                    <strong className="text-xs">{leave[day.ymd] === "paid" ? "유급 " : "무급 "}{hoursByDate[day.ymd] || 0}시간</strong>
+                                  ) : valueUp.entries[day.ymd] ? (
                                     <div className="text-[11px] leading-5">
                                       <strong className="block text-teal-800">
                                         휴게{" "}
@@ -701,6 +764,7 @@ export function WageBoard({
                         className="px-3 py-3 text-left font-semibold"
                       >
                         계산 급여(세전)
+                        <p className="text-xs font-normal">근무 {formatHours(totals.workHours - paidHours) || "0"}시간 · 유급휴가 {formatHours(paidHours) || "0"}시간 · 무급휴가 {unpaidDates.length}일</p>
                       </td>
                       <td className="border-l border-line px-2 py-3 text-right tabular-nums">
                         <p className="text-[10px] font-medium text-muted">
