@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { OsLoginForm } from "@/components/os/OsLoginForm";
 
 export const metadata: Metadata = {
-  title: "직원 로그인",
+  title: "관리자 로그인",
   robots: { index: false, follow: false },
 };
 

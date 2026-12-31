@@ -26,7 +26,7 @@ export function OsLoginForm() {
         setError(data.message ?? "로그인에 실패했습니다.");
         return;
       }
-      router.replace(data.next || "/erp/work");
+      router.replace(data.next || "/os/wages");
       router.refresh();
     } catch {
       setError("네트워크 오류가 발생했습니다.");
@@ -42,9 +42,9 @@ export function OsLoginForm() {
     >
       <div>
         <p className="text-[10px] font-semibold tracking-[0.2em] text-muted uppercase">
-          MZ MEDIA OS
+          MZ MEDIA
         </p>
-        <h1 className="mt-2 text-xl font-bold text-ink">직원 로그인</h1>
+        <h1 className="mt-2 text-xl font-bold text-ink">관리자 로그인</h1>
         <p className="mt-1 text-sm text-muted">
           아이디는 본인 @mzmedia.co.kr 주소입니다. 주소가 생기기 전에는 기존 아이디로 들어옵니다.
         </p>

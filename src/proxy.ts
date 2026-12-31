@@ -24,6 +24,15 @@ export async function proxy(request: NextRequest) {
   const next = () => NextResponse.next({ request: { headers: requestHeaders } });
 
   const { pathname } = request.nextUrl;
+  if (/^\/(erp|os)(\/|$)/.test(pathname) &&
+      pathname !== "/os/login" && pathname !== "/os/wages") {
+    if (!["GET", "HEAD"].includes(request.method)) return new NextResponse(null, { status: 404 });
+    return NextResponse.redirect(new URL("/os/wages", request.url));
+  }
+  if (/^\/api\/(erp|os)(\/|$)/.test(pathname) &&
+      !["/api/os/auth/login", "/api/os/auth/logout"].includes(pathname)) {
+    return NextResponse.json({ ok: false }, { status: 404 });
+  }
   const isOsPage =
     (pathname === "/os" || pathname.startsWith("/os/")) &&
     !pathname.startsWith("/os/login") &&
@@ -62,5 +71,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)"],
+  matcher: ["/erp/:path*", "/os/:path*", "/api/erp/:path*", "/api/os/:path*", "/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)"],
 };

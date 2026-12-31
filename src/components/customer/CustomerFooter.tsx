@@ -8,7 +8,7 @@ const links = [
   { href: "/mypage", label: "마이페이지" },
   { href: "/privacy", label: "개인정보 처리방침" },
   { href: "/terms", label: "이용약관" },
-  { href: "/os/login", label: "직원 로그인" },
+  { href: "/os/login", label: "관리자" },
 ] as const;
 
 export function CustomerFooter() {

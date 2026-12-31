@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 
-import { staffLanding } from "@/lib/erp-access";
 import { ensureSuperAdminSeeded } from "@/lib/os-seed";
 import {
   createStaffToken,
@@ -33,7 +32,7 @@ export async function POST(request: Request) {
         ? { OR: [{ username }, { email: username }] }
         : { username },
     });
-    if (!staff || !staff.active) {
+    if (!staff || !staff.active || staff.role !== "SUPER_ADMIN") {
       return NextResponse.json(
         { ok: false, message: "계정을 확인할 수 없습니다." },
         { status: 401 },
@@ -60,7 +59,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       ok: true,
-      next: await staffLanding(role, body.next ?? null),
+      next: "/os/wages",
       staff: {
         id: staff.id,
         username: staff.username,
